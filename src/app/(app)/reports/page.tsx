@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Download, TrendingUp, Hourglass, History, Landmark, UserX, BadgeIndianRupee, Users2 } from "lucide-react";
+import { Download, TrendingUp, Hourglass, History, UserX, BadgeIndianRupee, Users2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
-import { RankBars, SegmentBar, STATUS_COLORS, short } from "@/components/charts";
+import { SegmentBar, STATUS_COLORS } from "@/components/charts";
 import { exportExcel, loadMembers, loadPayments } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
@@ -230,17 +230,6 @@ export default function ReportsPage() {
             </Section>
           </div>
 
-          {/* Kulam rankings */}
-          {!kulamId && (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Section icon={<Landmark size={20} />} title={L("குலம் வாரியாக வசூல் %", "Kulam collection %")}>
-                <RankBars max={100} items={r.kulamRank.map((k) => ({ label: k.name, value: k.p, sub: `${short(k.paid)} / ${short(k.tax)}` }))} />
-              </Section>
-              <Section icon={<Hourglass size={20} />} title={L("குலம் வாரியாக நிலுவை", "Pending by kulam")}>
-                <RankBars format={(v) => short(v)} items={r.kulamPendingRank.map((k) => ({ label: k.name, value: k.pending, sub: `${k.n} ${L("குடும்பம்", "families")}` }))} />
-              </Section>
-            </div>
-          )}
 
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Top pending */}
@@ -302,14 +291,6 @@ export default function ReportsPage() {
             </div>
           </Section>
 
-          {/* Collectors */}
-          <Section icon={<BadgeIndianRupee size={20} />} title={L("வசூலாளர் வாரியாக", "By collector")}>
-            {r.collectors.length ? (
-              <RankBars format={(v) => short(v)} items={r.collectors.map(([name, c]) => ({ label: name, value: c.amt, sub: `${c.n} ${L("ரசீது", "receipts")}` }))} />
-            ) : (
-              <p className="py-6 text-center text-amber-900/50">{t("noResults")}</p>
-            )}
-          </Section>
         </div>
       )}
     </>
