@@ -17,6 +17,8 @@ import {
   Languages,
   Plus,
   BarChart3,
+  Megaphone,
+  History,
 } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "./Providers";
@@ -24,6 +26,8 @@ import { Avatar } from "./Avatar";
 import { canCollect, isStaff, ROLE_LABEL } from "@/lib/types";
 import type { DictKey } from "@/lib/i18n";
 import { PasswordPrompt } from "./PasswordPrompt";
+import { Ticker } from "./Ticker";
+import { NoticeBell, NoticeCenter } from "./Notices";
 
 interface NavItem {
   href: string;
@@ -36,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, t, lang, setLang, signOut, loading, session } = useApp();
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
   const role = profile?.role ?? "member";
   const staff = isStaff(role);
 
@@ -46,7 +51,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/receipts", key: "receipts", icon: ReceiptText, show: staff },
     { href: "/kulams", key: "kulams", icon: Landmark, show: staff },
     { href: "/reports", key: "reports", icon: BarChart3, show: staff },
+    { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || role === "viewer" },
+    { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" || role === "admin" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
     { href: "/me", key: "myProfile", icon: UserCircle2, show: true },
   ];
@@ -132,12 +139,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button onClick={() => setLang(lang === "ta" ? "en" : "ta")} className="rounded-full p-2 hover:bg-white/10" aria-label="language">
                 <Languages size={20} />
               </button>
+              <NoticeBell open={noticesOpen} onOpen={() => setNoticesOpen(true)} />
               <Link href="/me" aria-label="profile">
                 <Avatar name={profile?.display_name || profile?.phone} path={profile?.photo_path} size={36} />
               </Link>
             </div>
           </div>
+          <Ticker onClick={() => setNoticesOpen(true)} />
         </header>
+
+        {/* Desktop top bar: ticker + bell */}
+        <div className="no-print sticky top-0 z-40 hidden items-center gap-2 border-b border-amber-200/60 bg-cream/90 pr-4 backdrop-blur md:flex">
+          <div className="min-w-0 flex-1">
+            <Ticker variant="light" onClick={() => setNoticesOpen(true)} />
+          </div>
+          <NoticeBell light open={noticesOpen} onOpen={() => setNoticesOpen(true)} />
+        </div>
 
         <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 md:pb-10 md:pt-8">
           <AnimatePresence mode="wait">
@@ -224,6 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </AnimatePresence>
       </div>
       <PasswordPrompt />
+      <NoticeCenter open={noticesOpen} setOpen={setNoticesOpen} />
     </div>
   );
 }

@@ -23,6 +23,10 @@ export interface KulamSummary extends Kulam {
   new_tax: number;
   paid_tax: number;
   pending_tax: number;
+  old_paid: number;
+  new_paid: number;
+  old_pending: number;
+  new_pending: number;
 }
 
 export interface MemberSummary {
@@ -40,6 +44,10 @@ export interface MemberSummary {
   paid_tax: number;
   pending_tax: number;
   payment_count: number;
+  old_paid: number;
+  new_paid: number;
+  old_pending: number;
+  new_pending: number;
   last_paid_on: string | null;
   remarks: string | null;
   active: boolean;

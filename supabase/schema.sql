@@ -390,3 +390,193 @@ join kulams k on k.id = m.kulam_id
 where m.active;
 revoke all on member_directory from anon, public;
 grant select on member_directory to authenticated;
+
+-- ---------- Notices / announcements ---------------------------------
+create table if not exists announcements (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null,
+  body        text,
+  emoji       text default '📢',
+  kind        text not null default 'info' check (kind in ('info','festival','urgent','thanks')),
+  event_date  date,                        -- festivals: ticker shows a countdown
+  show_ticker boolean not null default true,  -- scroll in the running ticker
+  show_popup  boolean not null default false, -- pop-up card once per person
+  is_public   boolean not null default false, -- also shown before login
+  starts_on   date not null default current_date,
+  ends_on     date,
+  active      boolean not null default true,
+  created_by  uuid references auth.users(id),
+  created_at  timestamptz not null default now()
+);
+alter table announcements enable row level security;
+
+drop policy if exists ann_public_read on announcements;
+create policy ann_public_read on announcements for select to anon
+  using (active and is_public and starts_on <= current_date and (ends_on is null or ends_on >= current_date));
+drop policy if exists ann_member_read on announcements;
+create policy ann_member_read on announcements for select to authenticated
+  using ((active and starts_on <= current_date and (ends_on is null or ends_on >= current_date))
+         or my_role() in ('super','admin'));
+drop policy if exists ann_write on announcements;
+create policy ann_write on announcements for all to authenticated
+  using (my_role() in ('super','admin')) with check (my_role() in ('super','admin'));
+
+drop trigger if exists audit_announcements on announcements;
+create trigger audit_announcements after insert or update or delete on announcements
+  for each row execute function audit_trigger();
+
+grant select on announcements to anon;
+grant select, insert, update, delete on announcements to authenticated;
+grant all on announcements to service_role;
+
+-- Village-wide progress for the ticker: totals only, no personal data.
+create or replace function village_progress()
+returns table(total_tax numeric, paid numeric, pct int, today numeric, families_paid int, families int)
+language sql stable security definer set search_path = public as $$
+  select sum(old_tax + new_tax), sum(paid_tax),
+         case when sum(old_tax + new_tax) > 0 then round(100 * sum(paid_tax) / sum(old_tax + new_tax))::int else 0 end,
+         (select coalesce(sum(amount),0) from payments where paid_on = current_date),
+         count(*) filter (where pending_tax <= 0 and old_tax + new_tax > 0)::int,
+         count(*)::int
+  from member_summary where active
+$$;
+revoke all on function village_progress() from anon, public;
+grant execute on function village_progress() to authenticated;
+
+-- A welcome notice so the ticker is not empty on day one
+insert into announcements (title, body, emoji, kind, is_public, show_ticker)
+select 'வாங்கப்பாளையம் திருக்கோவில் செயலிக்கு வரவேற்கிறோம்!',
+       'உங்கள் கைபேசி எண் மற்றும் கடவுச்சொல் 1234 கொண்டு உள்நுழையவும்.', '🙏', 'info', true, true
+where not exists (select 1 from announcements);
+
+-- ---------- Old tax kept separate from new (current) tax ------------
+-- Old (arrears) tax is collected in its OWN receipt book: table old_payments
+-- with its own receipt-number series. payments = current (new) tax only.
+alter table payments drop constraint if exists payments_old_amount_check;
+alter table payments drop column if exists old_amount cascade;
+
+create table if not exists old_payments (
+  id            uuid primary key default gen_random_uuid(),
+  receipt_no    int  not null unique,
+  member_id     uuid not null references members(id) on delete restrict,
+  paid_on       date not null default current_date,
+  amount        numeric(12,2) not null check (amount > 0),
+  mode          text not null default 'Cash' check (mode in ('Cash','Account','UPI')),
+  remarks       text,
+  collected_by  uuid references auth.users(id),
+  collector_label text,
+  created_at    timestamptz not null default now()
+);
+create index if not exists old_payments_member_idx on old_payments(member_id);
+alter table old_payments enable row level security;
+
+drop trigger if exists audit_old_payments on old_payments;
+create trigger audit_old_payments after insert or update or delete on old_payments
+  for each row execute function audit_trigger();
+
+drop policy if exists old_payments_read on old_payments;
+create policy old_payments_read on old_payments for select to authenticated
+  using (exists (select 1 from members m where m.id = member_id
+                 and (can_see_kulam(m.kulam_id) or m.phone = my_phone())));
+drop policy if exists old_payments_insert on old_payments;
+create policy old_payments_insert on old_payments for insert to authenticated
+  with check (collected_by = auth.uid()
+              and exists (select 1 from members m where m.id = member_id and can_collect_kulam(m.kulam_id)));
+drop policy if exists old_payments_update on old_payments;
+create policy old_payments_update on old_payments for update to authenticated
+  using (my_role() = 'super') with check (my_role() = 'super');
+drop policy if exists old_payments_delete on old_payments;
+create policy old_payments_delete on old_payments for delete to authenticated
+  using (my_role() = 'super');
+
+grant select, insert, update, delete on old_payments to authenticated;
+grant all on old_payments to service_role;
+
+create or replace function next_old_receipt_no() returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce(max(receipt_no),0) + 1 from old_payments
+$$;
+create or replace function old_receipt_exists(n int) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from old_payments where receipt_no = n)
+$$;
+grant execute on function next_old_receipt_no(), old_receipt_exists(int) to authenticated;
+
+drop view if exists kulam_summary;
+drop view if exists member_summary cascade;
+create view member_summary with (security_invoker = true) as
+select m.*,
+       k.name as kulam_name,
+       k.code as kulam_code,
+       coalesce(p.paid, 0) + coalesce(o.paid, 0)          as paid_tax,
+       m.old_tax + m.new_tax - coalesce(p.paid, 0) - coalesce(o.paid, 0) as pending_tax,
+       coalesce(p.cnt, 0)                                 as payment_count,
+       p.last_paid_on,
+       coalesce(o.paid, 0)                                as old_paid,
+       coalesce(p.paid, 0)                                as new_paid,
+       m.old_tax - coalesce(o.paid, 0)                    as old_pending,
+       m.new_tax - coalesce(p.paid, 0)                    as new_pending,
+       coalesce(o.cnt, 0)                                 as old_payment_count,
+       o.last_paid_on                                     as old_last_paid_on
+from members m
+join kulams k on k.id = m.kulam_id
+left join (
+  select member_id, sum(amount) paid, count(*) cnt, max(paid_on) last_paid_on
+  from payments group by member_id
+) p on p.member_id = m.id
+left join (
+  select member_id, sum(amount) paid, count(*) cnt, max(paid_on) last_paid_on
+  from old_payments group by member_id
+) o on o.member_id = m.id;
+
+create view kulam_summary with (security_invoker = true) as
+select k.id, k.name, k.code, k.sort_order,
+       count(s.id)                         as members,
+       coalesce(sum(s.old_tax),0)          as old_tax,
+       coalesce(sum(s.new_tax),0)          as new_tax,
+       coalesce(sum(s.paid_tax),0)         as paid_tax,
+       coalesce(sum(s.pending_tax),0)      as pending_tax,
+       coalesce(sum(s.old_paid),0)         as old_paid,
+       coalesce(sum(s.new_paid),0)         as new_paid,
+       coalesce(sum(s.old_pending),0)      as old_pending,
+       coalesce(sum(s.new_pending),0)      as new_pending
+from kulams k
+left join member_summary s on s.kulam_id = k.id and s.active
+group by k.id;
+
+drop view if exists payment_details;
+create view payment_details with (security_invoker = true) as
+select p.*, m.ref_number, m.name as member_name, m.ref_name, m.phone as member_phone,
+       m.kulam_id, k.name as kulam_name,
+       coalesce(pr.display_name, pr.phone, p.collector_label) as collector_name
+from payments p
+join members m on m.id = p.member_id
+join kulams k on k.id = m.kulam_id
+left join profiles pr on pr.user_id = p.collected_by;
+
+drop view if exists old_payment_details;
+create view old_payment_details with (security_invoker = true) as
+select p.*, m.ref_number, m.name as member_name, m.ref_name, m.phone as member_phone,
+       m.kulam_id, k.name as kulam_name,
+       coalesce(pr.display_name, pr.phone, p.collector_label) as collector_name
+from old_payments p
+join members m on m.id = p.member_id
+join kulams k on k.id = m.kulam_id
+left join profiles pr on pr.user_id = p.collected_by;
+grant select on payment_details, old_payment_details, member_summary, kulam_summary to authenticated;
+
+-- Ticker progress is based on new (current) tax only
+drop function if exists village_progress();
+create function village_progress()
+returns table(total_tax numeric, paid numeric, pct int, today numeric, families_paid int, families int, old_pending numeric)
+language sql stable security definer set search_path = public as $$
+  select sum(new_tax), sum(new_paid),
+         case when sum(new_tax) > 0 then round(100 * sum(new_paid) / sum(new_tax))::int else 0 end,
+         (select coalesce(sum(amount),0) from payments where paid_on = current_date),
+         count(*) filter (where new_pending <= 0 and new_tax > 0)::int,
+         count(*)::int,
+         sum(greatest(old_pending, 0))
+  from member_summary where active
+$$;
+revoke all on function village_progress() from anon, public;
+grant execute on function village_progress() to authenticated;

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Camera, MessageCircle, Phone, ReceiptText } from "lucide-react";
+import { Camera, History, MessageCircle, Pencil, Phone, ReceiptText } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { Bar, CountUp, fadeUp, stagger } from "./ui";
@@ -9,7 +9,7 @@ import { useApp } from "./Providers";
 import type { MemberSummary, PaymentDetail } from "@/lib/types";
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
-import { bankDetails, taxMessage, whatsappUrl } from "@/lib/data";
+import { bankDetails, taxMessage, whatsappUrl, type Book } from "@/lib/data";
 
 /** Square-crop and shrink a photo before upload so it loads fast on phones. */
 async function resizeImage(file: File, size = 512): Promise<Blob> {
@@ -36,8 +36,8 @@ export function MemberHero({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [ver, setVer] = useState<number | null>(null);
-  const total = Number(m.old_tax) + Number(m.new_tax);
-  const p = pct(Number(m.paid_tax), total);
+  const p = pct(Number(m.new_paid), Number(m.new_tax));
+  const hasOld = Number(m.old_tax) > 0;
 
   async function upload(f: File) {
     setBusy(true);
@@ -111,30 +111,42 @@ export function MemberHero({
           )}
         </div>
       </div>
-      <div className="relative mt-6 grid grid-cols-2 gap-2 text-center">
-        <Stat label={t("oldTax")} value={Number(m.old_tax)} />
-        <Stat label={t("newTax")} value={Number(m.new_tax)} />
-      </div>
-      <div className="relative mt-2 grid grid-cols-3 gap-2 text-center">
-        <Stat label={t("totalTax")} value={total} />
-        <Stat label={t("paid")} value={Number(m.paid_tax)} />
-        <Stat label={t("pending")} value={Number(m.pending_tax)} highlight />
-      </div>
-      <div className="relative mt-4">
-        <div className="mb-1 flex justify-between text-xs text-white/75">
-          <span>{t("progress")}</span>
-          <span className="font-bold text-gold-300">{p}%</span>
+      {/* New (current) tax ledger */}
+      <div className="relative mt-6 rounded-2xl bg-white/5 p-3 ring-1 ring-white/15">
+        <div className="mb-2 text-left text-xs font-bold tracking-wide text-gold-300">🪔 {t("newTax")}</div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <Stat label={t("newTax")} value={Number(m.new_tax)} />
+          <Stat label={t("paid")} value={Number(m.new_paid)} />
+          <Stat label={t("pending")} value={Number(m.new_pending)} highlight />
         </div>
-        <Bar value={p} className="!bg-white/15" />
+        <div className="mt-3">
+          <div className="mb-1 flex justify-between text-xs text-white/75">
+            <span>{t("progress")}</span>
+            <span className="font-bold text-gold-300">{p}%</span>
+          </div>
+          <Bar value={p} className="!bg-white/15" />
+        </div>
       </div>
+      {/* Old tax: its own ledger, never mixed with the new tax */}
+      {hasOld && (
+        <div className="relative mt-3 rounded-2xl border border-dashed border-amber-300/60 bg-amber-950/20 p-3">
+          <div className="mb-2 text-left text-xs font-bold tracking-wide text-amber-200">🕰️ {t("oldTaxBook")}</div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <Stat label={t("oldTax")} value={Number(m.old_tax)} />
+            <Stat label={t("paid")} value={Number(m.old_paid)} />
+            <Stat label={t("pending")} value={Number(m.old_pending)} old />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
+function Stat({ label, value, highlight, old }: { label: string; value: number; highlight?: boolean; old?: boolean }) {
+  const hi = highlight || old;
   return (
-    <div className={`rounded-2xl p-3 ${highlight ? "bg-gold-400 text-maroon-900" : "bg-white/10"}`}>
-      <div className={`text-[11px] ${highlight ? "text-maroon-800" : "text-white/70"}`}>{label}</div>
+    <div className={`rounded-2xl p-3 ${highlight ? "bg-gold-400 text-maroon-900" : old ? "bg-amber-200 text-amber-950" : "bg-white/10"}`}>
+      <div className={`text-[11px] ${hi ? "text-maroon-800" : "text-white/70"}`}>{label}</div>
       <div className="font-display text-lg font-extrabold sm:text-xl">
         <CountUp value={value} />
       </div>
@@ -142,24 +154,38 @@ function Stat({ label, value, highlight }: { label: string; value: number; highl
   );
 }
 
-export function PaymentTimeline({ payments }: { payments: PaymentDetail[] }) {
+export function PaymentTimeline({
+  payments,
+  book = "new",
+  onEdit,
+}: {
+  payments: PaymentDetail[];
+  book?: Book;
+  onEdit?: (p: PaymentDetail) => void;
+}) {
   const { t } = useApp();
+  const old = book === "old";
   if (!payments.length)
-    return <div className="card p-8 text-center text-amber-900/60">🪔 {t("noPayments")}</div>;
+    return <div className="card p-6 text-center text-amber-900/60">{old ? "🕰️" : "🪔"} {t("noPayments")}</div>;
   return (
-    <motion.ol variants={stagger} initial="hidden" animate="show" className="relative space-y-3 border-l-2 border-dashed border-saffron-300 pl-6">
+    <motion.ol variants={stagger} initial="hidden" animate="show" className={`relative space-y-3 border-l-2 border-dashed pl-6 ${old ? "border-amber-400" : "border-saffron-300"}`}>
       {payments.map((p) => (
         <motion.li key={p.id} variants={fadeUp} className="relative">
-          <span className="absolute -left-[33px] top-4 flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-gold-400 to-saffron-600 ring-4 ring-cream" />
-          <div className="card flex items-center justify-between gap-3 p-4">
-            <div>
+          <span className={`absolute -left-[33px] top-4 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-cream ${old ? "bg-amber-500" : "bg-gradient-to-br from-gold-400 to-saffron-600"}`} />
+          <div className={`card flex items-center justify-between gap-3 p-4 ${old ? "!bg-amber-50/80" : ""}`}>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 font-semibold text-maroon-800">
-                <ReceiptText size={16} className="text-saffron-600" /> #{p.receipt_no}
+                {old ? <History size={16} className="text-amber-600" /> : <ReceiptText size={16} className="text-saffron-600" />} #{p.receipt_no}
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{p.mode}</span>
               </div>
               <div className="mt-0.5 text-sm text-amber-900/60">{fmtDate(p.paid_on)}{p.collector_name ? ` · ${p.collector_name}` : ""}</div>
             </div>
-            <div className="font-display text-xl font-extrabold text-emerald-700">{rupees(p.amount)}</div>
+            <div className={`font-display text-xl font-extrabold ${old ? "text-amber-700" : "text-emerald-700"}`}>{rupees(p.amount)}</div>
+            {onEdit && (
+              <button onClick={() => onEdit(p)} className="rounded-full p-2 text-maroon-700 hover:bg-amber-100" aria-label="edit">
+                <Pencil size={18} />
+              </button>
+            )}
           </div>
         </motion.li>
       ))}
@@ -167,12 +193,46 @@ export function PaymentTimeline({ payments }: { payments: PaymentDetail[] }) {
   );
 }
 
-export function ContactButtons({ m, payments }: { m: MemberSummary; payments: PaymentDetail[] }) {
+/** Two separate receipt ledgers: current (new) tax, and old tax with its own receipt numbers. */
+export function TaxLedgers({
+  m,
+  news,
+  olds,
+  onEdit,
+}: {
+  m: MemberSummary;
+  news: PaymentDetail[];
+  olds: PaymentDetail[];
+  onEdit?: (p: PaymentDetail, book: Book) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <div className="space-y-6">
+      <section>
+        <h3 className="mb-3 flex items-center gap-2 font-display text-xl font-bold text-maroon-800">
+          🪔 {t("newReceipts")} <span className="text-sm font-semibold text-amber-900/50">({news.length})</span>
+        </h3>
+        <PaymentTimeline payments={news} onEdit={onEdit && ((p) => onEdit(p, "new"))} />
+      </section>
+      {(Number(m.old_tax) > 0 || olds.length > 0) && (
+        <section className="rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50/40 p-4">
+          <h3 className="mb-1 flex items-center gap-2 font-display text-xl font-bold text-amber-900">
+            🕰️ {t("oldReceipts")} <span className="text-sm font-semibold text-amber-900/50">({olds.length})</span>
+          </h3>
+          <p className="mb-3 text-xs text-amber-800/70">{t("oldNumbering")}</p>
+          <PaymentTimeline payments={olds} book="old" onEdit={onEdit && ((p) => onEdit(p, "old"))} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function ContactButtons({ m, payments, oldPayments = [] }: { m: MemberSummary; payments: PaymentDetail[]; oldPayments?: PaymentDetail[] }) {
   const { t } = useApp();
   if (!m.phone) return null;
   async function wa() {
     const bank = await bankDetails();
-    window.open(whatsappUrl(m.phone, taxMessage(m, payments, bank)), "_blank");
+    window.open(whatsappUrl(m.phone, taxMessage(m, payments, bank, undefined, oldPayments)), "_blank");
   }
   return (
     <div className="grid grid-cols-2 gap-3">

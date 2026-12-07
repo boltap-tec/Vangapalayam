@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Download, Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { CallButton } from "@/components/CallButton";
 import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
-import { exportExcel, loadPayments } from "@/lib/data";
+import { exportExcel, loadPayments, type Book } from "@/lib/data";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
 import type { Kulam, PaymentDetail } from "@/lib/types";
@@ -23,6 +24,14 @@ function daysAgo(n: number) {
 }
 
 export default function ReceiptsPage() {
+  return (
+    <Suspense fallback={<ListSkeleton />}>
+      <Receipts />
+    </Suspense>
+  );
+}
+
+function Receipts() {
   const { t, profile } = useApp();
   const [from, setFrom] = useState(daysAgo(30));
   const [to, setTo] = useState(todayISO());
@@ -34,6 +43,8 @@ export default function ReceiptsPage() {
   const [limit, setLimit] = useState(PAGE);
   const [edit, setEdit] = useState<PaymentDetail | null>(null);
   const [tick, setTick] = useState(0);
+  const sp = useSearchParams();
+  const [book, setBook] = useState<Book>(sp.get("book") === "old" ? "old" : "new");
 
   useEffect(() => {
     supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
@@ -41,9 +52,9 @@ export default function ReceiptsPage() {
 
   useEffect(() => {
     setRows(null);
-    loadPayments({ from: from || undefined, to: to || undefined, kulamId: kulamId || undefined }).then(setRows);
+    loadPayments({ from: from || undefined, to: to || undefined, kulamId: kulamId || undefined }, book).then(setRows);
     setLimit(PAGE);
-  }, [from, to, kulamId, tick]);
+  }, [from, to, kulamId, tick, book]);
 
   const list = useMemo(() => {
     if (!rows) return [];
@@ -72,7 +83,7 @@ export default function ReceiptsPage() {
   ];
 
   function doExport() {
-    exportExcel(`receipts-${from || "all"}-${to || "all"}.xlsx`, {
+    exportExcel(`${book === "old" ? "old-tax-" : ""}receipts-${from || "all"}-${to || "all"}.xlsx`, {
       Receipts: list.map((r) => ({
         Receipt_No: r.receipt_no,
         Date: fmtDate(r.paid_on),
@@ -97,7 +108,7 @@ export default function ReceiptsPage() {
   return (
     <>
       <PageHeader
-        title={t("receipts")}
+        title={book === "old" ? t("oldReceipts") : t("newReceipts")}
         subtitle={rows ? `${list.length}` : t("loading")}
         actions={
           <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
@@ -105,6 +116,21 @@ export default function ReceiptsPage() {
           </button>
         }
       />
+
+      <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/70 p-1.5 ring-1 ring-amber-200 sm:max-w-md">
+        {(["new", "old"] as Book[]).map((b) => (
+          <button
+            key={b}
+            onClick={() => setBook(b)}
+            className={`relative rounded-xl px-3 py-2.5 text-sm font-bold transition ${book === b ? (b === "old" ? "text-amber-950" : "text-white") : "text-maroon-800"}`}
+          >
+            {book === b && (
+              <motion.span layoutId="rcptBook" className={`absolute inset-0 rounded-xl shadow ${b === "old" ? "bg-gradient-to-r from-amber-300 to-gold-400" : "bg-gradient-to-r from-saffron-500 to-maroon-600"}`} />
+            )}
+            <span className="relative">{b === "old" ? "🕰️ " + t("oldReceipts") : "🪔 " + t("newReceipts")}</span>
+          </button>
+        ))}
+      </div>
 
       <div className="card mb-4 space-y-3 p-4">
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
@@ -231,7 +257,7 @@ export default function ReceiptsPage() {
           )}
         </>
       )}
-      <ReceiptEditor payment={edit} onClose={() => setEdit(null)} onSaved={() => setTick((x) => x + 1)} />
+      <ReceiptEditor payment={edit} book={book} onClose={() => setEdit(null)} onSaved={() => setTick((x) => x + 1)} />
     </>
   );
 }

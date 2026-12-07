@@ -7,12 +7,12 @@ import { ArrowLeft, IndianRupee, MessageCircle, Pencil, Phone, Trash2 } from "lu
 import { motion } from "framer-motion";
 import { Avatar } from "@/components/Avatar";
 import { useApp } from "@/components/Providers";
-import { ContactButtons, MemberHero, PaymentTimeline } from "@/components/MemberTax";
+import { ContactButtons, MemberHero, TaxLedgers } from "@/components/MemberTax";
 import { ListSkeleton, Modal } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { loadPayments } from "@/lib/data";
+import { loadPayments, type Book } from "@/lib/data";
 import { normalizePhone } from "@/lib/auth-utils";
-import { fmtDate, rupees } from "@/lib/format";
+
 import { canCollect, type DirectoryMember, type MemberSummary, type PaymentDetail } from "@/lib/types";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 
@@ -23,6 +23,8 @@ export default function MemberPage() {
   const [dir, setDir] = useState<DirectoryMember | null>(null);
   const [missing, setMissing] = useState(false);
   const [pays, setPays] = useState<PaymentDetail[]>([]);
+  const [olds, setOlds] = useState<PaymentDetail[]>([]);
+  const [editBook, setEditBook] = useState<Book>("new");
   const [editing, setEditing] = useState(false);
   const [editPay, setEditPay] = useState<PaymentDetail | null>(null);
   const role = profile?.role;
@@ -31,7 +33,9 @@ export default function MemberPage() {
     const { data } = await supabase().from("member_summary").select("*").eq("id", id).maybeSingle();
     if (data) {
       setM(data as MemberSummary);
-      setPays(await loadPayments({ memberId: id }));
+      const [n, o] = await Promise.all([loadPayments({ memberId: id }), loadPayments({ memberId: id }, "old")]);
+      setPays(n);
+      setOlds(o);
       return;
     }
     // Not allowed to see this member's tax: show the public contact card instead.
@@ -64,7 +68,7 @@ export default function MemberPage() {
       <MemberHero m={m} canChangePhoto={role === "super" || role === "admin" || m.phone === profile?.phone} onPhotoChanged={load} />
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <ContactButtons m={m} payments={pays} />
+        <ContactButtons m={m} payments={pays} oldPayments={olds} />
       </div>
       {canCollect(role) && (
         <Link href={`/collect?member=${m.id}`} className="btn btn-primary w-full py-4 text-lg">
@@ -72,29 +76,24 @@ export default function MemberPage() {
         </Link>
       )}
 
-      <h3 className="pt-2 font-display text-xl font-bold text-maroon-800">{t("paymentHistory")}</h3>
-      {role === "super" ? (
-        <div className="space-y-2">
-          {pays.length === 0 && <PaymentTimeline payments={[]} />}
-          {pays.map((p) => (
-            <div key={p.id} className="card flex items-center gap-3 p-4">
-              <div className="flex-1">
-                <div className="font-semibold text-maroon-800">#{p.receipt_no} · {p.mode}</div>
-                <div className="text-sm text-amber-900/60">{fmtDate(p.paid_on)}{p.collector_name ? ` · ${p.collector_name}` : ""}</div>
-              </div>
-              <div className="font-display text-lg font-extrabold text-emerald-700">{rupees(p.amount)}</div>
-              <button onClick={() => setEditPay(p)} className="rounded-full p-2 text-maroon-700 hover:bg-amber-100" aria-label="edit">
-                <Pencil size={18} />
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <PaymentTimeline payments={pays} />
-      )}
+      <div className="pt-2">
+        <TaxLedgers
+          m={m}
+          news={pays}
+          olds={olds}
+          onEdit={
+            role === "super"
+              ? (p, b) => {
+                  setEditBook(b);
+                  setEditPay(p);
+                }
+              : undefined
+          }
+        />
+      </div>
 
       <EditMember open={editing} onClose={() => setEditing(false)} m={m} onSaved={load} />
-      <ReceiptEditor payment={editPay} onClose={() => setEditPay(null)} onSaved={load} />
+      <ReceiptEditor payment={editPay} book={editBook} onClose={() => setEditPay(null)} onSaved={load} />
     </div>
   );
 }

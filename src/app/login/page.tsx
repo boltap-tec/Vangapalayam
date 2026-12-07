@@ -6,6 +6,7 @@ import { Phone, Lock, LogIn, Languages, Eye, EyeOff } from "lucide-react";
 import { supabase, isConfigured } from "@/lib/supabase";
 import { normalizePhone, phoneToEmail, toSecret } from "@/lib/auth-utils";
 import { useApp } from "@/components/Providers";
+import { Ticker } from "@/components/Ticker";
 
 export default function LoginPage() {
   const { t, lang, setLang, toast } = useApp();
@@ -26,8 +27,11 @@ export default function LoginPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden">
+      <div className="relative z-20 pt-[env(safe-area-inset-top)] bg-maroon-900">
+        <Ticker />
+      </div>
       {/* Hero */}
-      <div className="temple-gradient relative px-6 pb-24 pt-[max(2.5rem,env(safe-area-inset-top))] text-center text-white">
+      <div className="temple-gradient relative px-6 pb-24 pt-10 text-center text-white">
         <button
           onClick={() => setLang(lang === "ta" ? "en" : "ta")}
           className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-sm"

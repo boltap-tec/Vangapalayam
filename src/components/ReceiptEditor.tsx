@@ -6,9 +6,20 @@ import { Modal, Segmented } from "./ui";
 import { useApp } from "./Providers";
 import { supabase } from "@/lib/supabase";
 import type { PaymentDetail } from "@/lib/types";
+import { BOOK_TABLE, type Book } from "@/lib/data";
 
 /** Super-user only: correct or delete a saved receipt (every change is audit-logged). */
-export function ReceiptEditor({ payment, onClose, onSaved }: { payment: PaymentDetail | null; onClose: () => void; onSaved: () => void }) {
+export function ReceiptEditor({
+  payment,
+  book = "new",
+  onClose,
+  onSaved,
+}: {
+  payment: PaymentDetail | null;
+  book?: Book;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t, toast } = useApp();
   const [f, setF] = useState({ receipt_no: "", paid_on: "", amount: "", mode: "Cash" as PaymentDetail["mode"], remarks: "" });
   const [busy, setBusy] = useState(false);
@@ -24,7 +35,7 @@ export function ReceiptEditor({ payment, onClose, onSaved }: { payment: PaymentD
     e.preventDefault();
     setBusy(true);
     const { error } = await supabase()
-      .from("payments")
+      .from(BOOK_TABLE[book])
       .update({ receipt_no: Number(f.receipt_no), paid_on: f.paid_on, amount: Number(f.amount), mode: f.mode, remarks: f.remarks || null })
       .eq("id", payment!.id);
     setBusy(false);
@@ -36,7 +47,7 @@ export function ReceiptEditor({ payment, onClose, onSaved }: { payment: PaymentD
 
   async function remove() {
     if (!confirm(`#${payment!.receipt_no} ${payment!.member_name} – ₹${payment!.amount}\n${t("delete")}?`)) return;
-    const { error } = await supabase().from("payments").delete().eq("id", payment!.id);
+    const { error } = await supabase().from(BOOK_TABLE[book]).delete().eq("id", payment!.id);
     if (error) return toast(error.message, "error");
     toast(t("saved"));
     onSaved();
@@ -44,7 +55,7 @@ export function ReceiptEditor({ payment, onClose, onSaved }: { payment: PaymentD
   }
 
   return (
-    <Modal open={!!payment} onClose={onClose} title={`${t("edit")} #${payment.receipt_no}`}>
+    <Modal open={!!payment} onClose={onClose} title={`${t("edit")} ${book === "old" ? t("oldBook") : t("newBook")} #${payment.receipt_no}`}>
       <p className="mb-3 text-sm text-amber-900/70">{payment.ref_number} · {payment.member_name}</p>
       <form onSubmit={save} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">

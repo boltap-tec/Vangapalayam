@@ -36,7 +36,7 @@ function Members() {
   const [kulams, setKulams] = useState<Kulam[]>([]);
   const [q, setQ] = useState("");
   const [kulam, setKulam] = useState<number | null>(sp.get("kulam") ? Number(sp.get("kulam")) : null);
-  const [status, setStatus] = useState<"all" | "pending" | "paid">("all");
+  const [status, setStatus] = useState<"all" | "pending" | "paid" | "old">("all");
   const [limit, setLimit] = useState(PAGE);
   const [adding, setAdding] = useState(false);
 
@@ -56,8 +56,9 @@ function Members() {
     return members.filter((m) => {
       if (m.active === false) return false;
       if (kulam && m.kulam_id !== kulam) return false;
-      if (status === "pending" && Number(m.pending_tax) <= 0) return false;
-      if (status === "paid" && Number(m.pending_tax) > 0) return false;
+      if (status === "pending" && !(Number(m.new_pending) > 0)) return false;
+      if (status === "paid" && !(Number(m.new_pending) <= 0)) return false;
+      if (status === "old" && !(Number(m.old_pending) > 0)) return false;
       if (!s) return true;
       return (
         m.name.toLowerCase().includes(s) ||
@@ -78,10 +79,12 @@ function Members() {
         Ref_Name: m.ref_name,
         Kulam: m.kulam_name,
         Mobile: m.phone,
-        Old_Tax: Number(m.old_tax),
         New_Tax: Number(m.new_tax),
-        Paid_Tax: Number(m.paid_tax),
-        Pending_Tax: Number(m.pending_tax),
+        New_Paid: Number(m.new_paid),
+        New_Pending: Number(m.new_pending),
+        Old_Tax: Number(m.old_tax),
+        Old_Paid: Number(m.old_paid),
+        Old_Pending: Number(m.old_pending),
       })),
     });
   }
@@ -107,7 +110,7 @@ function Members() {
         }
       />
 
-      <div className="sticky top-[64px] z-30 -mx-4 mb-4 space-y-3 bg-cream/90 px-4 py-2 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0">
+      <div className="sticky top-[100px] z-30 -mx-4 mb-4 space-y-3 bg-cream/90 px-4 py-2 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0">
         <div className="relative">
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
           <input className="input !pl-11" placeholder={t("search")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
@@ -127,6 +130,7 @@ function Members() {
             { value: "all", label: t("all") },
             { value: "pending", label: t("pending") },
             { value: "paid", label: t("paid") },
+            { value: "old", label: "🕰️ " + t("oldTax") },
           ]}
         />}
       </div>
@@ -142,30 +146,29 @@ function Members() {
               <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <Avatar name={m.name} path={m.photo_path} size={54} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-bold text-maroon-900">{m.name}</div>
+                  <div className="line-clamp-2 font-bold leading-snug text-maroon-900">{m.name}</div>
                   <div className="truncate text-xs text-amber-900/55">
-                    {m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""}
+                    {m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""} · {m.kulam_name}
                   </div>
-                  <div className="truncate text-[11px] text-amber-900/45">
-                    {m.kulam_name}
-                    {staff && Number(m.old_tax) > 0 && (
-                      <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
-                        {t("oldTax")} {rupees(m.old_tax)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {staff &&
-                  (Number(m.pending_tax) > 0 ? (
-                    <div className="text-right">
-                      <div className="text-[10px] font-semibold uppercase text-red-500">{t("pending")}</div>
-                      <div className="font-display font-extrabold text-red-600">{rupees(m.pending_tax)}</div>
+                  {staff && (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {Number(m.new_pending) > 0 ? (
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
+                          {t("pending")} {rupees(m.new_pending)}
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                          <CheckCircle2 size={12} /> {t("paid")}
+                        </span>
+                      )}
+                      {Number(m.old_tax) > 0 && (
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${Number(m.old_pending) > 0 ? "bg-amber-50 text-amber-800 ring-amber-300" : "bg-emerald-50 text-emerald-700 ring-emerald-200"}`}>
+                          🕰️ {Number(m.old_pending) > 0 ? rupees(m.old_pending) : t("paid")}
+                        </span>
+                      )}
                     </div>
-                  ) : (
-                    <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                      <CheckCircle2 size={14} /> {t("paid")}
-                    </span>
-                  ))}
+                  )}
+                </div>
               </Link>
               <CallButton phone={m.phone} name={m.name} size={44} />
             </motion.div>

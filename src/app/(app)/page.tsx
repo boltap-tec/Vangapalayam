@@ -68,16 +68,18 @@ function Dashboard() {
 
   const totals = (kulams || []).reduce(
     (a, k) => ({
+      tax: a.tax + Number(k.new_tax),
+      paid: a.paid + Number(k.new_paid),
+      pending: a.pending + Number(k.new_pending),
       old: a.old + Number(k.old_tax),
-      new_: a.new_ + Number(k.new_tax),
-      tax: a.tax + Number(k.old_tax) + Number(k.new_tax),
-      paid: a.paid + Number(k.paid_tax),
-      pending: a.pending + Number(k.pending_tax),
+      oldPaid: a.oldPaid + Number(k.old_paid),
+      oldPending: a.oldPending + Number(k.old_pending),
       members: a.members + Number(k.members),
     }),
-    { old: 0, new_: 0, tax: 0, paid: 0, pending: 0, members: 0 }
+    { tax: 0, paid: 0, pending: 0, old: 0, oldPaid: 0, oldPending: 0, members: 0 }
   );
   const p = pct(totals.paid, totals.tax);
+  const op = pct(totals.oldPaid, totals.old);
 
   return (
     <div className="space-y-6">
@@ -98,9 +100,7 @@ function Dashboard() {
         <div className="relative flex flex-col items-center gap-6 sm:flex-row">
           <ProgressRing value={p} size={140} label={t("collected")} />
           <div className="grid flex-1 grid-cols-2 gap-3 self-stretch">
-            <HeroStat label={t("oldTax")} value={totals.old} />
-            <HeroStat label={t("newTax")} value={totals.new_} />
-            <HeroStat label={t("totalTax")} value={totals.tax} />
+            <HeroStat label={"🪔 " + t("newTax")} value={totals.tax} />
             <HeroStat label={t("paid")} value={totals.paid} />
             <HeroStat label={t("pending")} value={totals.pending} gold />
             <div className="rounded-2xl bg-white/10 p-3">
@@ -110,6 +110,31 @@ function Dashboard() {
           </div>
         </div>
       </motion.div>
+
+      {/* Old tax: a separate ledger, never added into the new-tax figures */}
+      {totals.old > 0 && (
+        <Link href="/old-tax" className="block">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex flex-col gap-4 rounded-3xl border-2 border-dashed border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-5 transition hover:shadow-lg sm:flex-row sm:items-center"
+          >
+            <div className="flex items-center gap-3 sm:w-56">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-200 text-2xl">🕰️</span>
+              <div>
+                <div className="font-display text-lg font-bold text-amber-900">{t("oldTaxBook")}</div>
+                <div className="text-xs text-amber-800/70">{op}% {t("collected")}</div>
+              </div>
+            </div>
+            <div className="grid flex-1 grid-cols-3 gap-2 text-center">
+              <OldStat label={t("oldTax")} value={totals.old} />
+              <OldStat label={t("paid")} value={totals.oldPaid} />
+              <OldStat label={t("pending")} value={totals.oldPending} strong />
+            </div>
+            <ArrowRight className="hidden text-amber-700 sm:block" />
+          </motion.div>
+        </Link>
+      )}
 
       {/* Quick stats */}
       <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -137,9 +162,9 @@ function Dashboard() {
             <motion.ul variants={stagger} initial="hidden" animate="show" className="space-y-3.5">
               {kulams
                 .slice()
-                .sort((a, b) => pct(Number(b.paid_tax), Number(b.old_tax) + Number(b.new_tax)) - pct(Number(a.paid_tax), Number(a.old_tax) + Number(a.new_tax)))
+                .sort((a, b) => pct(Number(b.new_paid), Number(b.new_tax)) - pct(Number(a.new_paid), Number(a.new_tax)))
                 .map((k) => {
-                  const kp = pct(Number(k.paid_tax), Number(k.old_tax) + Number(k.new_tax));
+                  const kp = pct(Number(k.new_paid), Number(k.new_tax));
                   return (
                     <motion.li key={k.id} variants={fadeUp}>
                       <Link href={`/members?kulam=${k.id}`} className="block">
@@ -180,6 +205,17 @@ function Dashboard() {
             ))}
           </motion.ul>
         </section>
+      </div>
+    </div>
+  );
+}
+
+function OldStat({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={`rounded-2xl p-2.5 ${strong ? "bg-amber-300/70" : "bg-white/70"}`}>
+      <div className="text-[11px] text-amber-900/70">{label}</div>
+      <div className="font-display text-base font-extrabold text-amber-950 sm:text-lg">
+        <CountUp value={value} />
       </div>
     </div>
   );

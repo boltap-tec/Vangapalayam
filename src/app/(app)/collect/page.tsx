@@ -9,7 +9,7 @@ import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl } from "@/lib/data";
+import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import { canCollect, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
 
@@ -39,7 +39,8 @@ function Collect() {
   const [mode, setMode] = useState<Mode>("Cash");
   const [remarks, setRemarks] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ m: MemberSummary; p: PaymentDetail; all: PaymentDetail[] } | null>(null);
+  const [book, setBook] = useState<Book>(sp.get("book") === "old" ? "old" : "new");
+  const [done, setDone] = useState<{ m: MemberSummary; p: PaymentDetail; book: Book } | null>(null);
 
   useEffect(() => {
     if (profile && !canCollect(profile.role)) router.replace("/");
@@ -71,40 +72,45 @@ function Collect() {
   }, [allowedKulams, kulamId]);
 
   // Suggest next receipt number for this kulam's receipt book
+  // Old tax has its own receipt book with a separate number series
   useEffect(() => {
     if (!kulamId) return;
-    supabase().rpc("next_receipt_no", { k: kulamId }).then(({ data }) => {
+    const req = book === "old" ? supabase().rpc("next_old_receipt_no") : supabase().rpc("next_receipt_no", { k: kulamId });
+    req.then(({ data }) => {
       if (typeof data === "number") setReceiptNo(String(data));
     });
-  }, [kulamId]);
+  }, [kulamId, book]);
 
   // Live duplicate check
   useEffect(() => {
     const n = Number(receiptNo);
     if (!n) return setDupe(false);
     const h = setTimeout(async () => {
-      const { data } = await supabase().rpc("receipt_exists", { n });
+      const { data } = await supabase().rpc(book === "old" ? "old_receipt_exists" : "receipt_exists", { n });
       setDupe(data === true);
     }, 300);
     return () => clearTimeout(h);
-  }, [receiptNo]);
+  }, [receiptNo, book]);
 
   const results = useMemo(() => {
     if (!members || !kulamId) return [];
     const s = q.trim().toLowerCase();
     return members
       .filter((m) => m.kulam_id === kulamId)
+      .filter((m) => book === "new" || Number(m.old_tax) > 0)
       .filter((m) => !s || m.name.toLowerCase().includes(s) || m.ref_number.toLowerCase().includes(s) || (m.ref_name || "").toLowerCase().includes(s) || (m.phone || "").includes(s));
-  }, [members, kulamId, q]);
+  }, [members, kulamId, q, book]);
 
+  const isOld = book === "old";
   const amt = Number(amount) || 0;
-  const pendingAfter = member ? Number(member.pending_tax) - amt : 0;
+  const pendingNow = member ? Number(isOld ? member.old_pending : member.new_pending) : 0;
+  const pendingAfter = pendingNow - amt;
 
   async function save() {
     if (!member || !amt || !receiptNo || dupe || !profile) return;
     setBusy(true);
     const { data, error } = await supabase()
-      .from("payments")
+      .from(BOOK_TABLE[book])
       .insert({
         receipt_no: Number(receiptNo),
         member_id: member.id,
@@ -122,18 +128,22 @@ function Collect() {
     }
     const [{ data: fresh }, all] = await Promise.all([
       supabase().from("member_summary").select("*").eq("id", member.id).single(),
-      loadPayments({ memberId: member.id }),
+      loadPayments({ memberId: member.id }, book),
     ]);
     setBusy(false);
     const p = all.find((x) => x.id === data.id)!;
-    setDone({ m: fresh as MemberSummary, p, all });
+    setDone({ m: fresh as MemberSummary, p, book });
     setMembers((ms) => ms?.map((x) => (x.id === member.id ? (fresh as MemberSummary) : x)) || null);
   }
 
   async function sendWa() {
     if (!done) return;
-    const bank = await bankDetails();
-    window.open(whatsappUrl(done.m.phone, taxMessage(done.m, done.all, bank, done.p)), "_blank");
+    const [bank, news, olds] = await Promise.all([
+      bankDetails(),
+      loadPayments({ memberId: done.m.id }, "new"),
+      Number(done.m.old_tax) > 0 ? loadPayments({ memberId: done.m.id }, "old") : Promise.resolve([]),
+    ]);
+    window.open(whatsappUrl(done.m.phone, taxMessage(done.m, news, bank, done.p, olds, done.book)), "_blank");
   }
 
   function reset() {
@@ -150,6 +160,28 @@ function Collect() {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={t("collectFor")} />
+
+      {/* Receipt book: new tax and old tax are separate books with separate numbers */}
+      <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/70 p-1.5 ring-1 ring-amber-200">
+        {(["new", "old"] as Book[]).map((b) => (
+          <button
+            key={b}
+            type="button"
+            onClick={() => {
+              setBook(b);
+              setAmount("");
+              if (b === "old" && member && Number(member.old_tax) <= 0) setMember(null);
+            }}
+            className={`relative rounded-xl px-3 py-3 text-sm font-bold transition ${book === b ? (b === "old" ? "text-amber-950" : "text-white") : "text-maroon-800"}`}
+          >
+            {book === b && (
+              <motion.span layoutId="bookPill" className={`absolute inset-0 rounded-xl shadow ${b === "old" ? "bg-gradient-to-r from-amber-300 to-gold-400" : "bg-gradient-to-r from-saffron-500 to-maroon-600"}`} />
+            )}
+            <span className="relative">{b === "old" ? "🕰️ " + t("oldBook") : "🪔 " + t("newBook")}</span>
+          </button>
+        ))}
+      </div>
+      {isOld && <p className="-mt-2 mb-4 text-center text-xs font-semibold text-amber-800">{t("oldNumbering")}</p>}
 
       {/* 1. Kulam */}
       <Step n={1} title={t("kulam")}>
@@ -179,7 +211,7 @@ function Collect() {
                   <div className="truncate text-lg font-bold text-maroon-900">{member.name}</div>
                   <div className="text-xs text-amber-900/60">{member.ref_number}{member.ref_name ? ` · ${member.ref_name}` : ""}</div>
                   <div className="mt-0.5 text-sm">
-                    {t("pending")}: <b className={Number(member.pending_tax) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(member.pending_tax)}</b>
+                    {isOld ? t("oldPending") : t("newPending")}: <b className={pendingNow > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(pendingNow)}</b>
                   </div>
                 </div>
                 <CallButton phone={member.phone} name={member.name} />
@@ -201,7 +233,7 @@ function Collect() {
                         <div className="truncate font-semibold text-maroon-900">{m.name}</div>
                         <div className="truncate text-xs text-amber-900/55">{m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""}</div>
                       </div>
-                      <span className={`text-sm font-bold ${Number(m.pending_tax) > 0 ? "text-red-600" : "text-emerald-600"}`}>{rupees(m.pending_tax)}</span>
+                      <span className={`text-sm font-bold ${Number(isOld ? m.old_pending : m.new_pending) > 0 ? "text-red-600" : "text-emerald-600"}`}>{rupees(isOld ? m.old_pending : m.new_pending)}</span>
                     </button>
                   ))}
                   {results.length === 0 && <p className="p-4 text-center text-sm text-amber-900/50">{t("noResults")}</p>}
@@ -230,7 +262,7 @@ function Collect() {
               <p className="flex items-center gap-1.5 text-sm text-red-600"><AlertCircle size={16} /> {t("receiptExists")}</p>
             )}
             <div>
-              <label className="label">{t("amount")}</label>
+              <label className="label">{t("amount")} · {isOld ? t("oldPending") : t("newPending")} {rupees(pendingNow)}</label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display text-2xl font-bold text-saffron-600">₹</span>
                 <input className="input !pl-10 !py-4 font-display text-3xl font-extrabold text-maroon-900" inputMode="numeric" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
@@ -241,9 +273,9 @@ function Collect() {
                     {rupees(v)}
                   </button>
                 ))}
-                {Number(member.pending_tax) > 0 && (
-                  <button type="button" onClick={() => setAmount(String(Number(member.pending_tax)))} className="shrink-0 rounded-full bg-gold-400 px-4 py-1.5 text-sm font-bold text-maroon-900">
-                    {t("pending")} {rupees(member.pending_tax)}
+                {pendingNow > 0 && (
+                  <button type="button" onClick={() => setAmount(String(pendingNow))} className="shrink-0 rounded-full bg-gold-400 px-4 py-1.5 text-sm font-bold text-maroon-900">
+                    {t("pending")} {rupees(pendingNow)}
                   </button>
                 )}
               </div>
@@ -265,7 +297,7 @@ function Collect() {
               <input className="input" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
             </div>
             <motion.div layout className="flex items-center justify-between rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-              <span className="text-sm text-amber-900/70">{t("pendingAfter")}</span>
+              <span className="text-sm text-amber-900/70">{t("pendingAfter")} · {isOld ? t("oldTax") : t("newTax")}</span>
               <span className={`font-display text-xl font-extrabold ${pendingAfter > 0 ? "text-red-600" : "text-emerald-700"}`}>{rupees(pendingAfter)}</span>
             </motion.div>
             <button onClick={save} disabled={busy || !amt || !receiptNo || dupe} className="btn btn-primary w-full py-4 text-lg">
@@ -297,7 +329,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function SuccessOverlay({ done, onWa, onNew }: { done: { m: MemberSummary; p: PaymentDetail } | null; onWa: () => void; onNew: () => void }) {
+function SuccessOverlay({ done, onWa, onNew }: { done: { m: MemberSummary; p: PaymentDetail; book: Book } | null; onWa: () => void; onNew: () => void }) {
   const { t } = useApp();
   return (
     <AnimatePresence>
@@ -321,10 +353,17 @@ function SuccessOverlay({ done, onWa, onNew }: { done: { m: MemberSummary; p: Pa
               <CheckCircle2 size={52} />
             </motion.div>
             <h3 className="mt-3 font-display text-2xl font-extrabold text-maroon-800">{t("receiptSaved")}</h3>
-            <p className="mt-1 text-amber-900/70">#{done.p.receipt_no} · {done.m.name}</p>
+            <p className="mt-1 text-amber-900/70">{done.book === "old" ? t("oldBook") : t("newBook")} #{done.p.receipt_no} · {done.m.name}</p>
             <div className="my-4 font-display text-4xl font-extrabold text-emerald-700">{rupees(done.p.amount)}</div>
-            <div className="mb-5 rounded-2xl bg-amber-50 p-3 text-sm">
-              {t("pending")}: <b className={Number(done.m.pending_tax) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(done.m.pending_tax)}</b>
+            <div className="mb-5 space-y-1 rounded-2xl bg-amber-50 p-3 text-sm">
+              <div>
+                {t("newPending")}: <b className={Number(done.m.new_pending) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(done.m.new_pending)}</b>
+              </div>
+              {Number(done.m.old_tax) > 0 && (
+                <div>
+                  {t("oldPending")}: <b className={Number(done.m.old_pending) > 0 ? "text-amber-700" : "text-emerald-700"}>{rupees(done.m.old_pending)}</b>
+                </div>
+              )}
             </div>
             {done.m.phone && (
               <button onClick={onWa} className="btn mb-3 w-full bg-emerald-600 py-3.5 text-white shadow-lg shadow-emerald-600/30">
