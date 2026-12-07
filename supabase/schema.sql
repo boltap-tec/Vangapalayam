@@ -645,3 +645,16 @@ grant select on member_summary, kulam_summary, payment_details, old_payment_deta
 grant execute on function village_progress() to service_role;
 revoke all on function next_old_receipt_no(), old_receipt_exists(int) from anon, public;
 grant execute on function next_old_receipt_no(), old_receipt_exists(int) to authenticated, service_role;
+
+-- ---------- Notices and change history: super admin only -----------
+drop policy if exists ann_member_read on announcements;
+create policy ann_member_read on announcements for select to authenticated
+  using ((active and (starts_on is null or starts_on <= current_date)
+          and (ends_on is null or ends_on >= current_date))
+         or my_role() = 'super');
+drop policy if exists ann_write on announcements;
+create policy ann_write on announcements for all to authenticated
+  using (my_role() = 'super') with check (my_role() = 'super');
+drop policy if exists audit_read on audit_log;
+create policy audit_read on audit_log for select to authenticated
+  using (my_role() = 'super');

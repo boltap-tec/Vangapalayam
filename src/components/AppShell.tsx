@@ -60,8 +60,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/reports", key: "reports", icon: BarChart3, show: staff },
     { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || role === "viewer" },
-    { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" || role === "admin" },
-    { href: "/history", key: "history", icon: ScrollText, show: role === "super" || role === "admin" },
+    { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
+    { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
     { href: "/me", key: "myProfile", icon: UserCircle2, show: true },
   ];

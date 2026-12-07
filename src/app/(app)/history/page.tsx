@@ -80,7 +80,7 @@ export default function HistoryPage() {
   const role = profile?.role;
 
   useEffect(() => {
-    if (profile && role !== "super" && role !== "admin") router.replace("/");
+    if (profile && role !== "super") router.replace("/");
   }, [profile, role, router]);
 
   const fetchPage = useCallback(

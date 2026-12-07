@@ -46,7 +46,7 @@ export default function NoticesPage() {
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
 
   useEffect(() => {
-    if (profile && profile.role !== "super" && profile.role !== "admin") router.replace("/");
+    if (profile && profile.role !== "super") router.replace("/");
   }, [profile, router]);
 
   const load = () =>
