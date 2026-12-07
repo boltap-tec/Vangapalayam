@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, Download, UserPlus, CheckCircle2, Phone } from "lucide-react";
+import { Search, Download, UserPlus, CheckCircle2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { exportExcel, loadDirectory, loadMembers } from "@/lib/data";
@@ -166,15 +167,7 @@ function Members() {
                     </span>
                   ))}
               </Link>
-              {m.phone && (
-                <a
-                  href={`tel:+91${m.phone}`}
-                  aria-label={`${t("call")} ${m.name}`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-600/30 transition active:scale-90"
-                >
-                  <Phone size={19} />
-                </a>
-              )}
+              <CallButton phone={m.phone} name={m.name} size={44} />
             </motion.div>
           ))}
         </div>

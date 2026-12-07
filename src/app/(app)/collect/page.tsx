@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Banknote, CheckCircle2, CreditCard, MessageCircle, QrCode, Search, X, Plus, AlertCircle } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
@@ -181,6 +182,7 @@ function Collect() {
                     {t("pending")}: <b className={Number(member.pending_tax) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(member.pending_tax)}</b>
                   </div>
                 </div>
+                <CallButton phone={member.phone} name={member.name} />
                 <button onClick={() => setMember(null)} className="rounded-full p-2 hover:bg-white" aria-label="change">
                   <X size={20} />
                 </button>

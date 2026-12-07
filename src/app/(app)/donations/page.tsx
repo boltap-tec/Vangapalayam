@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { HeartHandshake, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { CallButton } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { donationMessage, whatsappUrl } from "@/lib/data";
@@ -61,6 +62,7 @@ export default function DonationsPage() {
                 <div className="text-xs text-amber-900/55">#{d.receipt_no} · {fmtDate(d.paid_on)} · {d.mode}</div>
               </div>
               <div className="font-display text-lg font-extrabold text-emerald-700">{rupees(d.amount)}</div>
+              <CallButton phone={d.phone} name={d.name} size={36} />
               {d.phone && (
                 <a href={whatsappUrl(d.phone, donationMessage(d))} target="_blank" className="rounded-full p-2 text-emerald-600 hover:bg-emerald-50" aria-label="whatsapp">
                   <MessageCircle size={18} />

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { KeyRound, Search, ShieldCheck, UserPlus, History } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
@@ -98,14 +99,14 @@ export default function UsersPage() {
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {list.slice(0, 200).map((u, i) => (
-                <motion.button
+                <motion.div
                   key={u.user_id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(i, 12) * 0.03 }}
-                  onClick={() => setEdit(u)}
-                  className="card flex items-center gap-3 p-4 text-left transition hover:shadow-lg"
+                  className="card flex items-center gap-3 p-4 transition hover:shadow-lg"
                 >
+                  <button onClick={() => setEdit(u)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <Avatar name={u.display_name || u.phone} path={u.photo_path} size={48} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-bold text-maroon-900">{u.display_name || "—"}</div>
@@ -115,7 +116,9 @@ export default function UsersPage() {
                     )}
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ROLE_LABEL[u.role].color}`}>{ROLE_LABEL[u.role][lang]}</span>
-                </motion.button>
+                  </button>
+                  <CallButton phone={u.phone} name={u.display_name} size={38} />
+                </motion.div>
               ))}
             </div>
           )}

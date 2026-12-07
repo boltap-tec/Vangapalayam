@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Banknote, CalendarDays, CreditCard, Landmark, QrCode, Sun } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { CallButton } from "@/components/CallButton";
 import { MyTax } from "@/components/MyTax";
 import { Bar, CountUp, PageHeader, ProgressRing, Skeleton, fadeUp, stagger } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
@@ -165,8 +166,8 @@ function Dashboard() {
           </div>
           <motion.ul variants={stagger} initial="hidden" animate="show" className="space-y-2">
             {recent.map((r) => (
-              <motion.li key={r.id} variants={fadeUp}>
-                <Link href={`/members/${r.member_id}`} className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-amber-50">
+              <motion.li key={r.id} variants={fadeUp} className="flex items-center gap-2">
+                <Link href={`/members/${r.member_id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-2 transition hover:bg-amber-50">
                   <Avatar name={r.member_name} size={42} ring={false} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
@@ -174,6 +175,7 @@ function Dashboard() {
                   </div>
                   <div className="font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
                 </Link>
+                <CallButton phone={r.member_phone} name={r.member_name} size={36} />
               </motion.li>
             ))}
           </motion.ul>

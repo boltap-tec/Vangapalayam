@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Download, Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { CallButton } from "@/components/CallButton";
 import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { exportExcel, loadPayments } from "@/lib/data";
@@ -175,6 +176,7 @@ export default function ReceiptsPage() {
                   <div className="truncate text-xs text-amber-900/55">{fmtDate(r.paid_on)} · {r.ref_number} · {r.mode}</div>
                 </Link>
                 <div className="font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
+                <CallButton phone={r.member_phone} name={r.member_name} size={36} />
                 {profile?.role === "super" && (
                   <button onClick={() => setEdit(r)} className="p-1.5 text-maroon-700" aria-label="edit"><Pencil size={16} /></button>
                 )}
@@ -202,8 +204,13 @@ export default function ReceiptsPage() {
                     <td className="p-3 font-bold text-maroon-800">{r.receipt_no}</td>
                     <td className="p-3">{fmtDate(r.paid_on)}</td>
                     <td className="p-3">
-                      <Link href={`/members/${r.member_id}`} className="font-semibold text-maroon-900 hover:underline">{r.member_name}</Link>
-                      <div className="text-xs text-amber-900/50">{r.ref_number}{r.ref_name ? ` · ${r.ref_name}` : ""}</div>
+                      <div className="flex items-center gap-2">
+                        <CallButton phone={r.member_phone} name={r.member_name} size={30} />
+                        <div>
+                          <Link href={`/members/${r.member_id}`} className="font-semibold text-maroon-900 hover:underline">{r.member_name}</Link>
+                          <div className="text-xs text-amber-900/50">{r.ref_number}{r.ref_name ? ` · ${r.ref_name}` : ""}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="p-3 text-amber-900/70">{r.kulam_name}</td>
                     <td className="p-3 text-right font-display text-base font-extrabold text-emerald-700">{rupees(r.amount)}</td>
