@@ -149,6 +149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </motion.div>
           </AnimatePresence>
+          <p className="no-print mt-10 text-center text-[10px] tracking-wide text-amber-900/35">Designed by Arul.M</p>
         </main>
 
         {/* Bottom nav (mobile) */}
