@@ -1,0 +1,250 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Home,
+  Users,
+  IndianRupee,
+  ReceiptText,
+  Landmark,
+  HeartHandshake,
+  ShieldCheck,
+  UserCircle2,
+  LogOut,
+  Menu,
+  Languages,
+  Plus,
+} from "lucide-react";
+import { useState } from "react";
+import { useApp } from "./Providers";
+import { Avatar } from "./Avatar";
+import { canCollect, isStaff, ROLE_LABEL } from "@/lib/types";
+import type { DictKey } from "@/lib/i18n";
+import { PasswordPrompt } from "./PasswordPrompt";
+
+interface NavItem {
+  href: string;
+  key: DictKey;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  show: boolean;
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { profile, t, lang, setLang, signOut, loading, session } = useApp();
+  const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const role = profile?.role ?? "member";
+  const staff = isStaff(role);
+
+  const allNav: NavItem[] = [
+    { href: "/", key: "home", icon: Home, show: true },
+    { href: "/members", key: "members", icon: Users, show: staff },
+    { href: "/collect", key: "collect", icon: IndianRupee, show: canCollect(role) },
+    { href: "/receipts", key: "receipts", icon: ReceiptText, show: staff },
+    { href: "/kulams", key: "kulams", icon: Landmark, show: staff },
+    { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || role === "viewer" },
+    { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
+    { href: "/me", key: "myProfile", icon: UserCircle2, show: true },
+  ];
+  const nav = allNav.filter((n) => n.show);
+
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+  if (loading || !session) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <motion.img
+          src="/icon.svg"
+          alt=""
+          className="h-20 w-20"
+          animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }}
+          transition={{ repeat: Infinity, duration: 1.6 }}
+        />
+      </div>
+    );
+  }
+
+  const bottom = staff
+    ? nav.filter((n) => ["/", "/members", "/receipts"].includes(n.href))
+    : nav;
+
+  return (
+    <div className="min-h-screen md:flex">
+      {/* Sidebar (desktop) */}
+      <aside className="no-print sticky top-0 hidden h-screen w-72 shrink-0 flex-col temple-gradient text-white md:flex">
+        <Brand />
+        <nav className="mt-2 flex-1 space-y-1 overflow-y-auto px-3">
+          {nav.map((n) => {
+            const active = isActive(n.href);
+            return (
+              <Link key={n.href} href={n.href} className="relative block">
+                {active && (
+                  <motion.span
+                    layoutId="side-active"
+                    className="absolute inset-0 rounded-2xl bg-white/15 ring-1 ring-gold-300/40"
+                    transition={{ type: "spring", damping: 28, stiffness: 320 }}
+                  />
+                )}
+                <span className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold ${active ? "text-gold-300" : "text-white/85 hover:text-white"}`}>
+                  <n.icon size={20} />
+                  {t(n.key)}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="m-3 rounded-2xl bg-black/20 p-3">
+          <div className="flex items-center gap-3">
+            <Avatar name={profile?.display_name || profile?.phone} path={profile?.photo_path} size={44} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{profile?.display_name || profile?.phone}</div>
+              <div className="text-xs text-gold-300">{ROLE_LABEL[role][lang]}</div>
+            </div>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button onClick={() => setLang(lang === "ta" ? "en" : "ta")} className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-white/10 py-2 text-sm hover:bg-white/20">
+              <Languages size={16} /> {lang === "ta" ? "English" : "தமிழ்"}
+            </button>
+            <button onClick={signOut} className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-white/10 py-2 text-sm hover:bg-white/20">
+              <LogOut size={16} /> {t("logout")}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {/* Top bar (mobile) */}
+        <header className="no-print sticky top-0 z-40 temple-gradient text-white shadow-lg md:hidden">
+          <div className="flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icon.svg" alt="" className="h-9 w-9 rounded-xl ring-1 ring-gold-300/50" />
+              <div>
+                <div className="font-display text-lg font-extrabold leading-tight gold-text">{t("appName")}</div>
+                <div className="text-[11px] text-white/70">{t("templeSub")}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setLang(lang === "ta" ? "en" : "ta")} className="rounded-full p-2 hover:bg-white/10" aria-label="language">
+                <Languages size={20} />
+              </button>
+              <Link href="/me" aria-label="profile">
+                <Avatar name={profile?.display_name || profile?.phone} path={profile?.photo_path} size={36} />
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 md:pb-10 md:pt-8">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22 }}
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        {/* Bottom nav (mobile) */}
+        <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-amber-200/70 bg-white/95 backdrop-blur md:hidden">
+          <div className="relative flex items-end justify-around px-2 pt-1.5">
+            {bottom.slice(0, 2).map((n) => (
+              <BottomLink key={n.href} n={n} active={isActive(n.href)} label={t(n.key)} />
+            ))}
+            {canCollect(role) && (
+              <Link href="/collect" className="-mt-7 flex flex-col items-center" aria-label={t("collect")}>
+                <motion.span
+                  whileTap={{ scale: 0.9 }}
+                  className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-saffron-500 to-maroon-600 text-white shadow-xl shadow-saffron-500/40 ring-4 ring-white"
+                >
+                  <Plus size={30} strokeWidth={2.6} />
+                </motion.span>
+                <span className={`mt-0.5 text-[11px] font-semibold ${isActive("/collect") ? "text-maroon-700" : "text-amber-900/60"}`}>{t("collect")}</span>
+              </Link>
+            )}
+            {bottom.slice(2).map((n) => (
+              <BottomLink key={n.href} n={n} active={isActive(n.href)} label={t(n.key)} />
+            ))}
+            {staff && (
+              <button onClick={() => setMoreOpen(true)} className="flex w-16 flex-col items-center py-1.5 text-amber-900/60">
+                <Menu size={22} />
+                <span className="mt-0.5 text-[11px] font-semibold">More</span>
+              </button>
+            )}
+          </div>
+        </nav>
+
+        <AnimatePresence>
+          {moreOpen && (
+            <motion.div
+              className="fixed inset-0 z-50 bg-black/40 md:hidden"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMoreOpen(false)}
+            >
+              <motion.div
+                className="safe-bottom absolute inset-x-0 bottom-0 rounded-t-3xl bg-cream p-5"
+                initial={{ y: 300 }}
+                animate={{ y: 0 }}
+                exit={{ y: 300 }}
+                transition={{ type: "spring", damping: 28, stiffness: 300 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-amber-200" />
+                <div className="grid grid-cols-3 gap-3">
+                  {nav.map((n) => (
+                    <Link
+                      key={n.href}
+                      href={n.href}
+                      onClick={() => setMoreOpen(false)}
+                      className={`flex flex-col items-center gap-2 rounded-2xl p-4 text-center text-sm font-semibold ${isActive(n.href) ? "bg-maroon-600 text-white" : "bg-white text-maroon-800 shadow-sm"}`}
+                    >
+                      <n.icon size={24} />
+                      {t(n.key)}
+                    </Link>
+                  ))}
+                  <button onClick={signOut} className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-sm font-semibold text-red-700 shadow-sm">
+                    <LogOut size={24} />
+                    {t("logout")}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+      <PasswordPrompt />
+    </div>
+  );
+}
+
+function BottomLink({ n, active, label }: { n: NavItem; active: boolean; label: string }) {
+  return (
+    <Link href={n.href} className="relative flex w-16 flex-col items-center py-1.5">
+      {active && <motion.span layoutId="bottom-active" className="absolute -top-1.5 h-1 w-8 rounded-full bg-saffron-500" />}
+      <n.icon size={22} className={active ? "text-maroon-700" : "text-amber-900/50"} />
+      <span className={`mt-0.5 text-[11px] font-semibold ${active ? "text-maroon-700" : "text-amber-900/60"}`}>{label}</span>
+    </Link>
+  );
+}
+
+function Brand() {
+  const { t } = useApp();
+  return (
+    <div className="flex items-center gap-3 px-6 pb-4 pt-7">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/icon.svg" alt="" className="h-12 w-12 rounded-2xl shadow-lg ring-1 ring-gold-300/50" />
+      <div>
+        <div className="font-display text-xl font-extrabold leading-tight gold-text">{t("appName")}</div>
+        <div className="text-xs text-white/70">{t("templeSub")}</div>
+      </div>
+    </div>
+  );
+}

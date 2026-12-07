@@ -1,0 +1,340 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { Banknote, CheckCircle2, CreditCard, MessageCircle, QrCode, Search, X, Plus, AlertCircle } from "lucide-react";
+import { useApp } from "@/components/Providers";
+import { Avatar } from "@/components/Avatar";
+import { ListSkeleton, PageHeader, Segmented } from "@/components/ui";
+import { supabase } from "@/lib/supabase";
+import { bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl } from "@/lib/data";
+import { rupees, todayISO } from "@/lib/format";
+import { canCollect, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
+
+export default function CollectPage() {
+  return (
+    <Suspense fallback={<ListSkeleton />}>
+      <Collect />
+    </Suspense>
+  );
+}
+
+type Mode = "Cash" | "Account" | "UPI";
+
+function Collect() {
+  const { t, toast, profile } = useApp();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const [members, setMembers] = useState<MemberSummary[] | null>(null);
+  const [kulams, setKulams] = useState<Kulam[]>([]);
+  const [kulamId, setKulamId] = useState<number | null>(null);
+  const [member, setMember] = useState<MemberSummary | null>(null);
+  const [q, setQ] = useState("");
+  const [receiptNo, setReceiptNo] = useState("");
+  const [dupe, setDupe] = useState(false);
+  const [date, setDate] = useState(todayISO());
+  const [amount, setAmount] = useState("");
+  const [mode, setMode] = useState<Mode>("Cash");
+  const [remarks, setRemarks] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ m: MemberSummary; p: PaymentDetail; all: PaymentDetail[] } | null>(null);
+
+  useEffect(() => {
+    if (profile && !canCollect(profile.role)) router.replace("/");
+  }, [profile, router]);
+
+  useEffect(() => {
+    loadMembers().then((ms) => {
+      setMembers(ms.filter((m) => m.active));
+      const pre = sp.get("member");
+      if (pre) {
+        const m = ms.find((x) => x.id === pre);
+        if (m) {
+          setKulamId(m.kulam_id);
+          setMember(m);
+        }
+      }
+    });
+    supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
+  }, [sp]);
+
+  const allowedKulams = useMemo(() => {
+    if (!profile) return [];
+    if (profile.role === "collector") return kulams.filter((k) => profile.kulam_ids.includes(k.id));
+    return kulams;
+  }, [kulams, profile]);
+
+  useEffect(() => {
+    if (allowedKulams.length === 1 && !kulamId) setKulamId(allowedKulams[0].id);
+  }, [allowedKulams, kulamId]);
+
+  // Suggest next receipt number for this kulam's receipt book
+  useEffect(() => {
+    if (!kulamId) return;
+    supabase().rpc("next_receipt_no", { k: kulamId }).then(({ data }) => {
+      if (typeof data === "number") setReceiptNo(String(data));
+    });
+  }, [kulamId]);
+
+  // Live duplicate check
+  useEffect(() => {
+    const n = Number(receiptNo);
+    if (!n) return setDupe(false);
+    const h = setTimeout(async () => {
+      const { data } = await supabase().rpc("receipt_exists", { n });
+      setDupe(data === true);
+    }, 300);
+    return () => clearTimeout(h);
+  }, [receiptNo]);
+
+  const results = useMemo(() => {
+    if (!members || !kulamId) return [];
+    const s = q.trim().toLowerCase();
+    return members
+      .filter((m) => m.kulam_id === kulamId)
+      .filter((m) => !s || m.name.toLowerCase().includes(s) || m.ref_number.toLowerCase().includes(s) || (m.ref_name || "").toLowerCase().includes(s) || (m.phone || "").includes(s));
+  }, [members, kulamId, q]);
+
+  const amt = Number(amount) || 0;
+  const pendingAfter = member ? Number(member.pending_tax) - amt : 0;
+
+  async function save() {
+    if (!member || !amt || !receiptNo || dupe || !profile) return;
+    setBusy(true);
+    const { data, error } = await supabase()
+      .from("payments")
+      .insert({
+        receipt_no: Number(receiptNo),
+        member_id: member.id,
+        paid_on: date,
+        amount: amt,
+        mode,
+        remarks: remarks || null,
+        collected_by: profile.user_id,
+      })
+      .select("id")
+      .single();
+    if (error) {
+      setBusy(false);
+      return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
+    }
+    const [{ data: fresh }, all] = await Promise.all([
+      supabase().from("member_summary").select("*").eq("id", member.id).single(),
+      loadPayments({ memberId: member.id }),
+    ]);
+    setBusy(false);
+    const p = all.find((x) => x.id === data.id)!;
+    setDone({ m: fresh as MemberSummary, p, all });
+    setMembers((ms) => ms?.map((x) => (x.id === member.id ? (fresh as MemberSummary) : x)) || null);
+  }
+
+  async function sendWa() {
+    if (!done) return;
+    const bank = await bankDetails();
+    window.open(whatsappUrl(done.m.phone, taxMessage(done.m, done.all, bank, done.p)), "_blank");
+  }
+
+  function reset() {
+    setDone(null);
+    setMember(null);
+    setAmount("");
+    setRemarks("");
+    setQ("");
+    setReceiptNo((n) => String((Number(n) || 0) + 1));
+  }
+
+  if (!members) return <ListSkeleton />;
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title={t("collectFor")} />
+
+      {/* 1. Kulam */}
+      <Step n={1} title={t("kulam")}>
+        <select
+          className="input text-lg"
+          value={kulamId ?? ""}
+          onChange={(e) => {
+            setKulamId(Number(e.target.value) || null);
+            setMember(null);
+          }}
+        >
+          <option value="">—</option>
+          {allowedKulams.map((k) => (
+            <option key={k.id} value={k.id}>{k.name}</option>
+          ))}
+        </select>
+      </Step>
+
+      {/* 2. Member */}
+      {kulamId && (
+        <Step n={2} title={t("member")}>
+          <AnimatePresence mode="wait">
+            {member ? (
+              <motion.div key="sel" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-saffron-50 to-amber-50 p-3 ring-2 ring-saffron-300">
+                <Avatar name={member.name} path={member.photo_path} size={56} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-lg font-bold text-maroon-900">{member.name}</div>
+                  <div className="text-xs text-amber-900/60">{member.ref_number}{member.ref_name ? ` · ${member.ref_name}` : ""}</div>
+                  <div className="mt-0.5 text-sm">
+                    {t("pending")}: <b className={Number(member.pending_tax) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(member.pending_tax)}</b>
+                  </div>
+                </div>
+                <button onClick={() => setMember(null)} className="rounded-full p-2 hover:bg-white" aria-label="change">
+                  <X size={20} />
+                </button>
+              </motion.div>
+            ) : (
+              <motion.div key="search" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <div className="relative">
+                  <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
+                  <input autoFocus className="input !pl-11" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+                </div>
+                <div className="mt-2 max-h-80 space-y-1 overflow-y-auto rounded-2xl bg-white p-1 ring-1 ring-amber-100">
+                  {results.slice(0, 60).map((m) => (
+                    <button key={m.id} onClick={() => setMember(m)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-amber-50">
+                      <Avatar name={m.name} path={m.photo_path} size={40} ring={false} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold text-maroon-900">{m.name}</div>
+                        <div className="truncate text-xs text-amber-900/55">{m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""}</div>
+                      </div>
+                      <span className={`text-sm font-bold ${Number(m.pending_tax) > 0 ? "text-red-600" : "text-emerald-600"}`}>{rupees(m.pending_tax)}</span>
+                    </button>
+                  ))}
+                  {results.length === 0 && <p className="p-4 text-center text-sm text-amber-900/50">{t("noResults")}</p>}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Step>
+      )}
+
+      {/* 3. Details */}
+      {member && (
+        <Step n={3} title={t("amount")}>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label">{t("receiptNo")}</label>
+                <input className={`input text-lg font-bold ${dupe ? "!border-red-400" : ""}`} inputMode="numeric" value={receiptNo} onChange={(e) => setReceiptNo(e.target.value.replace(/\D/g, ""))} />
+              </div>
+              <div>
+                <label className="label">{t("date")}</label>
+                <input className="input" type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
+              </div>
+            </div>
+            {dupe && (
+              <p className="flex items-center gap-1.5 text-sm text-red-600"><AlertCircle size={16} /> {t("receiptExists")}</p>
+            )}
+            <div>
+              <label className="label">{t("amount")}</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display text-2xl font-bold text-saffron-600">₹</span>
+                <input className="input !pl-10 !py-4 font-display text-3xl font-extrabold text-maroon-900" inputMode="numeric" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+              </div>
+              <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+                {[5000, 10000, 15000, 20000, 30000].map((v) => (
+                  <button key={v} type="button" onClick={() => setAmount(String(v))} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${amt === v ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}>
+                    {rupees(v)}
+                  </button>
+                ))}
+                {Number(member.pending_tax) > 0 && (
+                  <button type="button" onClick={() => setAmount(String(Number(member.pending_tax)))} className="shrink-0 rounded-full bg-gold-400 px-4 py-1.5 text-sm font-bold text-maroon-900">
+                    {t("pending")} {rupees(member.pending_tax)}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div>
+              <label className="label">{t("mode")}</label>
+              <Segmented
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: "Cash", label: "Cash", icon: <Banknote size={16} /> },
+                  { value: "Account", label: "Account", icon: <CreditCard size={16} /> },
+                  { value: "UPI", label: "UPI", icon: <QrCode size={16} /> },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="label">{t("remarks")}</label>
+              <input className="input" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+            </div>
+            <motion.div layout className="flex items-center justify-between rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+              <span className="text-sm text-amber-900/70">{t("pendingAfter")}</span>
+              <span className={`font-display text-xl font-extrabold ${pendingAfter > 0 ? "text-red-600" : "text-emerald-700"}`}>{rupees(pendingAfter)}</span>
+            </motion.div>
+            <button onClick={save} disabled={busy || !amt || !receiptNo || dupe} className="btn btn-primary w-full py-4 text-lg">
+              {busy ? (
+                <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }} className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white" />
+              ) : (
+                <CheckCircle2 size={22} />
+              )}
+              {t("save")} {amt ? rupees(amt) : ""}
+            </button>
+          </div>
+        </Step>
+      )}
+
+      <SuccessOverlay done={done} onWa={sendWa} onNew={reset} />
+    </div>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card mb-4 p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-saffron-500 to-maroon-600 text-sm font-bold text-white">{n}</span>
+        <h2 className="font-display text-lg font-bold text-maroon-800">{title}</h2>
+      </div>
+      {children}
+    </motion.section>
+  );
+}
+
+function SuccessOverlay({ done, onWa, onNew }: { done: { m: MemberSummary; p: PaymentDetail } | null; onWa: () => void; onNew: () => void }) {
+  const { t } = useApp();
+  return (
+    <AnimatePresence>
+      {done && (
+        <motion.div className="fixed inset-0 z-[95] flex items-center justify-center bg-maroon-900/70 p-5 backdrop-blur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          {/* petals */}
+          {Array.from({ length: 18 }).map((_, i) => (
+            <motion.span
+              key={i}
+              className="pointer-events-none absolute top-0 text-2xl"
+              style={{ left: `${(i * 37) % 100}%` }}
+              initial={{ y: -40, opacity: 0, rotate: 0 }}
+              animate={{ y: "100vh", opacity: [0, 1, 1, 0], rotate: 360 }}
+              transition={{ duration: 2.6 + (i % 5) * 0.4, delay: (i % 6) * 0.15, ease: "easeIn" }}
+            >
+              {i % 3 === 0 ? "🌼" : i % 3 === 1 ? "🌸" : "✨"}
+            </motion.span>
+          ))}
+          <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", damping: 15 }} className="relative w-full max-w-sm rounded-3xl bg-cream p-6 text-center shadow-2xl">
+            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.15, type: "spring", damping: 10 }} className="mx-auto -mt-16 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-xl ring-8 ring-cream">
+              <CheckCircle2 size={52} />
+            </motion.div>
+            <h3 className="mt-3 font-display text-2xl font-extrabold text-maroon-800">{t("receiptSaved")}</h3>
+            <p className="mt-1 text-amber-900/70">#{done.p.receipt_no} · {done.m.name}</p>
+            <div className="my-4 font-display text-4xl font-extrabold text-emerald-700">{rupees(done.p.amount)}</div>
+            <div className="mb-5 rounded-2xl bg-amber-50 p-3 text-sm">
+              {t("pending")}: <b className={Number(done.m.pending_tax) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(done.m.pending_tax)}</b>
+            </div>
+            {done.m.phone && (
+              <button onClick={onWa} className="btn mb-3 w-full bg-emerald-600 py-3.5 text-white shadow-lg shadow-emerald-600/30">
+                <MessageCircle size={20} /> {t("sendWhatsapp")}
+              </button>
+            )}
+            <button onClick={onNew} className="btn btn-ghost w-full">
+              <Plus size={18} /> {t("newReceipt")}
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

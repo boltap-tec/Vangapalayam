@@ -1,0 +1,86 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Camera, Languages, LogOut } from "lucide-react";
+import { motion } from "framer-motion";
+import { useApp } from "@/components/Providers";
+import { Avatar } from "@/components/Avatar";
+import { MyTax } from "@/components/MyTax";
+import { ChangePasswordForm } from "@/components/PasswordPrompt";
+import { PageHeader } from "@/components/ui";
+import { supabase } from "@/lib/supabase";
+import { ROLE_LABEL } from "@/lib/types";
+
+async function squareJpeg(file: File, size = 512): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(bmp.width, bmp.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  c.getContext("2d")!.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  return new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.85));
+}
+
+export default function MePage() {
+  const { t, profile, lang, setLang, signOut, refreshProfile, toast } = useApp();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  if (!profile) return null;
+
+  async function upload(f: File) {
+    setBusy(true);
+    try {
+      const path = `users/${profile!.user_id}/photo-${Date.now()}.jpg`;
+      const sb = supabase();
+      const { error } = await sb.storage.from("photos").upload(path, await squareJpeg(f), { upsert: true, contentType: "image/jpeg" });
+      if (error) throw error;
+      const { error: e2 } = await sb.from("profiles").update({ photo_path: path }).eq("user_id", profile!.user_id);
+      if (e2) throw e2;
+      await refreshProfile();
+      toast(t("saved"));
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title={t("myProfile")} />
+      <div className="card flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:text-left">
+        <div className="relative">
+          <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }}>
+            <Avatar name={profile.display_name || profile.phone} path={profile.photo_path} size={104} />
+          </motion.div>
+          <button onClick={() => input.current?.click()} disabled={busy} className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full bg-gold-400 text-maroon-900 shadow ring-4 ring-white" aria-label={t("changePhoto")}>
+            <Camera size={16} />
+          </button>
+          <input ref={input} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </div>
+        <div className="flex-1">
+          <div className="font-display text-2xl font-extrabold text-maroon-900">{profile.display_name || profile.phone}</div>
+          <div className="text-amber-900/60">📞 {profile.phone}</div>
+          <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-bold ${ROLE_LABEL[profile.role].color}`}>{ROLE_LABEL[profile.role][lang]}</span>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => setLang(lang === "ta" ? "en" : "ta")} className="btn btn-ghost !py-2 text-sm">
+            <Languages size={16} /> {lang === "ta" ? "English" : "தமிழ்"}
+          </button>
+          <button onClick={signOut} className="btn btn-danger !py-2 text-sm">
+            <LogOut size={16} /> {t("logout")}
+          </button>
+        </div>
+      </div>
+
+      <section className="card p-5">
+        <h2 className="mb-3 font-display text-lg font-bold text-maroon-800">{t("changePassword")}</h2>
+        <ChangePasswordForm />
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-display text-xl font-bold text-maroon-800">{t("myTax")}</h2>
+        <MyTax />
+      </section>
+    </div>
+  );
+}

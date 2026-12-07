@@ -1,0 +1,239 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Download, Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
+import { useApp } from "@/components/Providers";
+import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
+import { ReceiptEditor } from "@/components/ReceiptEditor";
+import { exportExcel, loadPayments } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import { fmtDate, rupees, todayISO } from "@/lib/format";
+import type { Kulam, PaymentDetail } from "@/lib/types";
+
+const PAGE = 60;
+
+function daysAgo(n: number) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+}
+
+export default function ReceiptsPage() {
+  const { t, profile } = useApp();
+  const [from, setFrom] = useState(daysAgo(30));
+  const [to, setTo] = useState(todayISO());
+  const [kulamId, setKulamId] = useState<number | "">("");
+  const [mode, setMode] = useState<"" | "Cash" | "Account" | "UPI">("");
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<PaymentDetail[] | null>(null);
+  const [kulams, setKulams] = useState<Kulam[]>([]);
+  const [limit, setLimit] = useState(PAGE);
+  const [edit, setEdit] = useState<PaymentDetail | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
+  }, []);
+
+  useEffect(() => {
+    setRows(null);
+    loadPayments({ from: from || undefined, to: to || undefined, kulamId: kulamId || undefined }).then(setRows);
+    setLimit(PAGE);
+  }, [from, to, kulamId, tick]);
+
+  const list = useMemo(() => {
+    if (!rows) return [];
+    const s = q.trim().toLowerCase();
+    return rows.filter(
+      (r) =>
+        (!mode || r.mode === mode) &&
+        (!s || r.member_name.toLowerCase().includes(s) || r.ref_number.toLowerCase().includes(s) || String(r.receipt_no).includes(s) || (r.ref_name || "").toLowerCase().includes(s))
+    );
+  }, [rows, q, mode]);
+
+  const sums = useMemo(() => {
+    const s = { Cash: 0, Account: 0, UPI: 0, total: 0 };
+    for (const r of list) {
+      s[r.mode] += Number(r.amount);
+      s.total += Number(r.amount);
+    }
+    return s;
+  }, [list]);
+
+  const presets: [string, string, string][] = [
+    [t("today"), todayISO(), todayISO()],
+    ["7d", daysAgo(6), todayISO()],
+    ["30d", daysAgo(30), todayISO()],
+    [t("all"), "", ""],
+  ];
+
+  function doExport() {
+    exportExcel(`receipts-${from || "all"}-${to || "all"}.xlsx`, {
+      Receipts: list.map((r) => ({
+        Receipt_No: r.receipt_no,
+        Date: fmtDate(r.paid_on),
+        Ref_Number: r.ref_number,
+        Name: r.member_name,
+        Ref_Name: r.ref_name,
+        Kulam: r.kulam_name,
+        Amount: Number(r.amount),
+        Mode: r.mode,
+        Remarks: r.remarks,
+        Collected_By: r.collector_name,
+      })),
+      Summary: [
+        { Mode: "Cash", Amount: sums.Cash },
+        { Mode: "Account", Amount: sums.Account },
+        { Mode: "UPI", Amount: sums.UPI },
+        { Mode: "Total", Amount: sums.total },
+      ],
+    });
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={t("receipts")}
+        subtitle={rows ? `${list.length}` : t("loading")}
+        actions={
+          <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
+            <Download size={16} /> {t("exportExcel")}
+          </button>
+        }
+      />
+
+      <div className="card mb-4 space-y-3 p-4">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+          {presets.map(([label, f, tt]) => (
+            <button
+              key={label}
+              onClick={() => { setFrom(f); setTo(tt); }}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${from === f && to === tt ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div>
+            <label className="label">{t("from")}</label>
+            <input type="date" className="input !py-2" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">{t("to")}</label>
+            <input type="date" className="input !py-2" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">{t("kulam")}</label>
+            <select className="input !py-2" value={kulamId} onChange={(e) => setKulamId(Number(e.target.value) || "")}>
+              <option value="">{t("allKulams")}</option>
+              {kulams.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label">{t("mode")}</label>
+            <select className="input !py-2" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+              <option value="">{t("all")}</option>
+              <option>Cash</option>
+              <option>Account</option>
+              <option>UPI</option>
+            </select>
+          </div>
+        </div>
+        <div className="relative">
+          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
+          <input className="input !pl-11 !py-2.5" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </div>
+
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Sum icon={<Sigma size={18} />} label="Total" value={sums.total} strong />
+        <Sum icon={<Banknote size={18} />} label="Cash" value={sums.Cash} />
+        <Sum icon={<CreditCard size={18} />} label="Account" value={sums.Account} />
+        <Sum icon={<QrCode size={18} />} label="UPI" value={sums.UPI} />
+      </div>
+
+      {!rows ? (
+        <ListSkeleton />
+      ) : list.length === 0 ? (
+        <Empty text={t("noResults")} />
+      ) : (
+        <>
+          {/* Mobile cards */}
+          <div className="space-y-2 md:hidden">
+            {list.slice(0, limit).map((r) => (
+              <div key={r.id} className="card flex items-center gap-3 p-3.5">
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-100 to-amber-50 text-maroon-800">
+                  <span className="text-[9px] font-semibold">#</span>
+                  <span className="-mt-1 text-sm font-extrabold">{r.receipt_no}</span>
+                </div>
+                <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1">
+                  <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
+                  <div className="truncate text-xs text-amber-900/55">{fmtDate(r.paid_on)} · {r.ref_number} · {r.mode}</div>
+                </Link>
+                <div className="font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
+                {profile?.role === "super" && (
+                  <button onClick={() => setEdit(r)} className="p-1.5 text-maroon-700" aria-label="edit"><Pencil size={16} /></button>
+                )}
+              </div>
+            ))}
+          </div>
+          {/* Desktop table */}
+          <div className="card hidden overflow-hidden md:block">
+            <table className="w-full text-sm">
+              <thead className="bg-amber-50 text-left text-xs uppercase tracking-wide text-amber-900/70">
+                <tr>
+                  <th className="p-3">{t("receiptNo")}</th>
+                  <th className="p-3">{t("date")}</th>
+                  <th className="p-3">{t("member")}</th>
+                  <th className="p-3">{t("kulam")}</th>
+                  <th className="p-3 text-right">{t("amount")}</th>
+                  <th className="p-3">{t("mode")}</th>
+                  <th className="p-3">By</th>
+                  {profile?.role === "super" && <th className="p-3" />}
+                </tr>
+              </thead>
+              <tbody>
+                {list.slice(0, limit).map((r, i) => (
+                  <motion.tr key={r.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i, 20) * 0.015 }} className="border-t border-amber-100 hover:bg-amber-50/60">
+                    <td className="p-3 font-bold text-maroon-800">{r.receipt_no}</td>
+                    <td className="p-3">{fmtDate(r.paid_on)}</td>
+                    <td className="p-3">
+                      <Link href={`/members/${r.member_id}`} className="font-semibold text-maroon-900 hover:underline">{r.member_name}</Link>
+                      <div className="text-xs text-amber-900/50">{r.ref_number}{r.ref_name ? ` · ${r.ref_name}` : ""}</div>
+                    </td>
+                    <td className="p-3 text-amber-900/70">{r.kulam_name}</td>
+                    <td className="p-3 text-right font-display text-base font-extrabold text-emerald-700">{rupees(r.amount)}</td>
+                    <td className="p-3"><span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold">{r.mode}</span></td>
+                    <td className="p-3 text-xs text-amber-900/60">{r.collector_name}</td>
+                    {profile?.role === "super" && (
+                      <td className="p-3"><button onClick={() => setEdit(r)} className="rounded-full p-1.5 text-maroon-700 hover:bg-amber-100" aria-label="edit"><Pencil size={16} /></button></td>
+                    )}
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {list.length > limit && (
+            <div className="mt-5 text-center">
+              <button onClick={() => setLimit(limit + PAGE)} className="btn btn-ghost">+{Math.min(PAGE, list.length - limit)}</button>
+            </div>
+          )}
+        </>
+      )}
+      <ReceiptEditor payment={edit} onClose={() => setEdit(null)} onSaved={() => setTick((x) => x + 1)} />
+    </>
+  );
+}
+
+function Sum({ icon, label, value, strong }: { icon: React.ReactNode; label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={`rounded-2xl p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
+      <div className={`flex items-center gap-1.5 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>{icon} {label}</div>
+      <div className={`font-display text-xl font-extrabold ${strong ? "text-gold-300" : "text-maroon-900"}`}>{rupees(value)}</div>
+    </div>
+  );
+}

@@ -1,0 +1,273 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { motion } from "framer-motion";
+import { Search, Download, UserPlus, CheckCircle2 } from "lucide-react";
+import { useApp } from "@/components/Providers";
+import { Avatar } from "@/components/Avatar";
+import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
+import { exportExcel, loadMembers } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import { rupees } from "@/lib/format";
+import { normalizePhone } from "@/lib/auth-utils";
+import type { Kulam, MemberSummary } from "@/lib/types";
+
+export default function MembersPage() {
+  return (
+    <Suspense fallback={<ListSkeleton />}>
+      <Members />
+    </Suspense>
+  );
+}
+
+const PAGE = 40;
+
+function Members() {
+  const { t, profile } = useApp();
+  const sp = useSearchParams();
+  const [members, setMembers] = useState<MemberSummary[] | null>(null);
+  const [kulams, setKulams] = useState<Kulam[]>([]);
+  const [q, setQ] = useState("");
+  const [kulam, setKulam] = useState<number | null>(sp.get("kulam") ? Number(sp.get("kulam")) : null);
+  const [status, setStatus] = useState<"all" | "pending" | "paid">("all");
+  const [limit, setLimit] = useState(PAGE);
+  const [adding, setAdding] = useState(false);
+
+  const reload = () => loadMembers().then(setMembers);
+  useEffect(() => {
+    reload();
+    supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
+  }, []);
+
+  const list = useMemo(() => {
+    if (!members) return [];
+    const s = q.trim().toLowerCase();
+    return members.filter((m) => {
+      if (!m.active) return false;
+      if (kulam && m.kulam_id !== kulam) return false;
+      if (status === "pending" && Number(m.pending_tax) <= 0) return false;
+      if (status === "paid" && Number(m.pending_tax) > 0) return false;
+      if (!s) return true;
+      return (
+        m.name.toLowerCase().includes(s) ||
+        m.ref_number.toLowerCase().includes(s) ||
+        (m.ref_name || "").toLowerCase().includes(s) ||
+        (m.phone || "").includes(s)
+      );
+    });
+  }, [members, q, kulam, status]);
+
+  const visibleKulams = kulams.filter((k) => members?.some((m) => m.kulam_id === k.id));
+
+  function doExport() {
+    exportExcel(`members-${Date.now()}.xlsx`, {
+      Members: list.map((m) => ({
+        Ref_Number: m.ref_number,
+        Name: m.name,
+        Ref_Name: m.ref_name,
+        Kulam: m.kulam_name,
+        Mobile: m.phone,
+        Old_Tax: Number(m.old_tax),
+        New_Tax: Number(m.new_tax),
+        Paid_Tax: Number(m.paid_tax),
+        Pending_Tax: Number(m.pending_tax),
+      })),
+    });
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={t("members")}
+        subtitle={members ? `${list.length} / ${members.length}` : t("loading")}
+        actions={
+          <>
+            <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
+              <Download size={16} /> Excel
+            </button>
+            {(profile?.role === "super" || profile?.role === "admin") && (
+              <button onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">
+                <UserPlus size={16} /> {t("addMember")}
+              </button>
+            )}
+          </>
+        }
+      />
+
+      <div className="sticky top-[64px] z-30 -mx-4 mb-4 space-y-3 bg-cream/90 px-4 py-2 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0">
+        <div className="relative">
+          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
+          <input className="input !pl-11" placeholder={t("search")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
+        </div>
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <Chip active={kulam === null} onClick={() => setKulam(null)}>{t("allKulams")}</Chip>
+          {visibleKulams.map((k) => (
+            <Chip key={k.id} active={kulam === k.id} onClick={() => { setKulam(k.id); setLimit(PAGE); }}>
+              {k.name}
+            </Chip>
+          ))}
+        </div>
+        <Segmented
+          value={status}
+          onChange={(v) => { setStatus(v); setLimit(PAGE); }}
+          options={[
+            { value: "all", label: t("all") },
+            { value: "pending", label: t("pending") },
+            { value: "paid", label: t("paid") },
+          ]}
+        />
+      </div>
+
+      {!members ? (
+        <ListSkeleton />
+      ) : list.length === 0 ? (
+        <Empty text={t("noResults")} />
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {list.slice(0, limit).map((m, i) => (
+            <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }}>
+              <Link href={`/members/${m.id}`} className="card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-lg">
+                <Avatar name={m.name} path={m.photo_path} size={54} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-bold text-maroon-900">{m.name}</div>
+                  <div className="truncate text-xs text-amber-900/55">
+                    {m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""}
+                  </div>
+                  <div className="truncate text-[11px] text-amber-900/45">{m.kulam_name}</div>
+                </div>
+                {Number(m.pending_tax) > 0 ? (
+                  <div className="text-right">
+                    <div className="text-[10px] font-semibold uppercase text-red-500">{t("pending")}</div>
+                    <div className="font-display font-extrabold text-red-600">{rupees(m.pending_tax)}</div>
+                  </div>
+                ) : (
+                  <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                    <CheckCircle2 size={14} /> {t("paid")}
+                  </span>
+                )}
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      )}
+      {list.length > limit && (
+        <div className="mt-5 text-center">
+          <button onClick={() => setLimit(limit + PAGE)} className="btn btn-ghost">
+            +{Math.min(PAGE, list.length - limit)}
+          </button>
+        </div>
+      )}
+
+      <AddMember open={adding} onClose={() => setAdding(false)} kulams={kulams} members={members || []} onSaved={reload} />
+    </>
+  );
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
+        active ? "bg-maroon-600 text-white shadow-md shadow-maroon-600/30" : "bg-white text-maroon-800 ring-1 ring-amber-200"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AddMember({
+  open,
+  onClose,
+  kulams,
+  members,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  kulams: Kulam[];
+  members: MemberSummary[];
+  onSaved: () => void;
+}) {
+  const { t, toast, profile } = useApp();
+  const [kulamId, setKulamId] = useState<number | "">("");
+  const [name, setName] = useState("");
+  const [refName, setRefName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [newTax, setNewTax] = useState("60000");
+  const [busy, setBusy] = useState(false);
+
+  const nextRef = useMemo(() => {
+    const k = kulams.find((x) => x.id === kulamId);
+    if (!k) return "";
+    const nums = members.filter((m) => m.ref_number.startsWith(k.code)).map((m) => Number(m.ref_number.slice(k.code.length)) || 0);
+    return `${k.code}${String(Math.max(0, ...nums) + 1).padStart(3, "0")}`;
+  }, [kulamId, kulams, members]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!kulamId || !name.trim()) return;
+    const p = phone ? normalizePhone(phone) : null;
+    if (phone && !p) return toast("Mobile number?", "error");
+    setBusy(true);
+    const { error } = await supabase().from("members").insert({
+      ref_number: nextRef,
+      name: name.trim(),
+      ref_name: refName.trim() || null,
+      kulam_id: kulamId,
+      phone: p,
+      new_tax: profile?.role === "super" ? Number(newTax) || 0 : 0,
+    });
+    if (!error && p) {
+      // create a login for this phone (no-op if it already exists)
+      const { data: s } = await supabase().auth.getSession();
+      await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${s.session?.access_token}` },
+        body: JSON.stringify({ action: "ensure", phone: p, display_name: name.trim() }),
+      }).catch(() => null);
+    }
+    setBusy(false);
+    if (error) return toast(error.message, "error");
+    toast(`${t("saved")} · ${nextRef}`);
+    setName(""); setRefName(""); setPhone("");
+    onSaved();
+    onClose();
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title={t("addMember")}>
+      <form onSubmit={save} className="space-y-3">
+        <div>
+          <label className="label">{t("kulam")}</label>
+          <select className="input" value={kulamId} onChange={(e) => setKulamId(Number(e.target.value) || "")} required>
+            <option value="">—</option>
+            {kulams.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+          </select>
+          {nextRef && <p className="mt-1 text-sm font-semibold text-saffron-600">{t("refNumber")}: {nextRef}</p>}
+        </div>
+        <div>
+          <label className="label">{t("name")}</label>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+        </div>
+        <div>
+          <label className="label">{t("refName")}</label>
+          <input className="input" value={refName} onChange={(e) => setRefName(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">{t("phone")}</label>
+          <input className="input" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        {profile?.role === "super" && (
+          <div>
+            <label className="label">{t("newTax")}</label>
+            <input className="input" inputMode="numeric" value={newTax} onChange={(e) => setNewTax(e.target.value)} />
+          </div>
+        )}
+        <button className="btn btn-primary w-full" disabled={busy}>{t("save")}</button>
+      </form>
+    </Modal>
+  );
+}
