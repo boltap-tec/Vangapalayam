@@ -101,7 +101,7 @@ function Members() {
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
           <input className="input !pl-11" placeholder={t("search")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
         </div>
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
           <Chip active={kulam === null} onClick={() => setKulam(null)}>{t("allKulams")}</Chip>
           {visibleKulams.map((k) => (
             <Chip key={k.id} active={kulam === k.id} onClick={() => { setKulam(k.id); setLimit(PAGE); }}>
