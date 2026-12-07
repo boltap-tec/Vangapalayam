@@ -40,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const allNav: NavItem[] = [
     { href: "/", key: "home", icon: Home, show: true },
-    { href: "/members", key: "members", icon: Users, show: staff },
+    { href: "/members", key: "members", icon: Users, show: true },
     { href: "/collect", key: "collect", icon: IndianRupee, show: canCollect(role) },
     { href: "/receipts", key: "receipts", icon: ReceiptText, show: staff },
     { href: "/kulams", key: "kulams", icon: Landmark, show: staff },

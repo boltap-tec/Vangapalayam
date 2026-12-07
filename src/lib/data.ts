@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { MemberSummary, PaymentDetail } from "./types";
+import type { DirectoryMember, MemberSummary, PaymentDetail } from "./types";
 import { fmtDate } from "./format";
 
 /** Supabase returns max 1000 rows per request; page through everything. */
@@ -20,6 +20,12 @@ export async function fetchAll<T>(
 export function loadMembers() {
   return fetchAll<MemberSummary>((a, b) =>
     supabase().from("member_summary").select("*").order("ref_number").range(a, b)
+  );
+}
+
+export function loadDirectory() {
+  return fetchAll<DirectoryMember>((a, b) =>
+    supabase().from("member_directory").select("*").order("ref_number").range(a, b)
   );
 }
 

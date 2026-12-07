@@ -45,6 +45,18 @@ export interface MemberSummary {
   active: boolean;
 }
 
+/** Public directory row: no tax fields. */
+export interface DirectoryMember {
+  id: string;
+  ref_number: string;
+  name: string;
+  ref_name: string | null;
+  kulam_id: number;
+  kulam_name: string;
+  phone: string | null;
+  photo_path: string | null;
+}
+
 export interface PaymentDetail {
   id: string;
   receipt_no: number;

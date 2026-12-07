@@ -375,3 +375,18 @@ grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 grant execute on all functions in schema public to authenticated, service_role;
 revoke all on all tables in schema public from anon;
+
+-- ---------- Village directory (no tax) ------------------------------
+-- Every logged-in person can see everyone's name, family name, kulam,
+-- photo and phone — but NOT tax or receipts (those stay behind RLS).
+-- This view runs with its owner's rights on purpose, exposing only
+-- these columns.
+create or replace view member_directory as
+select m.id, m.ref_number, m.name, m.ref_name, m.kulam_id,
+       k.name as kulam_name, k.sort_order as kulam_sort,
+       m.phone, m.photo_path
+from members m
+join kulams k on k.id = m.kulam_id
+where m.active;
+revoke all on member_directory from anon, public;
+grant select on member_directory to authenticated;

@@ -4,15 +4,18 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, Download, UserPlus, CheckCircle2 } from "lucide-react";
+import { Search, Download, UserPlus, CheckCircle2, Phone } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { Avatar } from "@/components/Avatar";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
-import { exportExcel, loadMembers } from "@/lib/data";
+import { exportExcel, loadDirectory, loadMembers } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { rupees } from "@/lib/format";
 import { normalizePhone } from "@/lib/auth-utils";
-import type { Kulam, MemberSummary } from "@/lib/types";
+import { isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
+
+/** Staff get full rows with tax; members get directory rows (no tax). */
+type Row = DirectoryMember & Partial<MemberSummary>;
 
 export default function MembersPage() {
   return (
@@ -27,7 +30,8 @@ const PAGE = 40;
 function Members() {
   const { t, profile } = useApp();
   const sp = useSearchParams();
-  const [members, setMembers] = useState<MemberSummary[] | null>(null);
+  const staff = isStaff(profile?.role);
+  const [members, setMembers] = useState<Row[] | null>(null);
   const [kulams, setKulams] = useState<Kulam[]>([]);
   const [q, setQ] = useState("");
   const [kulam, setKulam] = useState<number | null>(sp.get("kulam") ? Number(sp.get("kulam")) : null);
@@ -35,9 +39,13 @@ function Members() {
   const [limit, setLimit] = useState(PAGE);
   const [adding, setAdding] = useState(false);
 
-  const reload = () => loadMembers().then(setMembers);
+  const reload = () => (staff ? loadMembers() : loadDirectory()).then((r) => setMembers(r as Row[]));
   useEffect(() => {
+    if (!profile) return;
     reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.role]);
+  useEffect(() => {
     supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
   }, []);
 
@@ -45,7 +53,7 @@ function Members() {
     if (!members) return [];
     const s = q.trim().toLowerCase();
     return members.filter((m) => {
-      if (!m.active) return false;
+      if (m.active === false) return false;
       if (kulam && m.kulam_id !== kulam) return false;
       if (status === "pending" && Number(m.pending_tax) <= 0) return false;
       if (status === "paid" && Number(m.pending_tax) > 0) return false;
@@ -84,9 +92,11 @@ function Members() {
         subtitle={members ? `${list.length} / ${members.length}` : t("loading")}
         actions={
           <>
-            <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
-              <Download size={16} /> Excel
-            </button>
+            {staff && (
+              <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
+                <Download size={16} /> Excel
+              </button>
+            )}
             {(profile?.role === "super" || profile?.role === "admin") && (
               <button onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">
                 <UserPlus size={16} /> {t("addMember")}
@@ -109,7 +119,7 @@ function Members() {
             </Chip>
           ))}
         </div>
-        <Segmented
+        {staff && <Segmented
           value={status}
           onChange={(v) => { setStatus(v); setLimit(PAGE); }}
           options={[
@@ -117,7 +127,7 @@ function Members() {
             { value: "pending", label: t("pending") },
             { value: "paid", label: t("paid") },
           ]}
-        />
+        />}
       </div>
 
       {!members ? (
@@ -127,8 +137,8 @@ function Members() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.slice(0, limit).map((m, i) => (
-            <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }}>
-              <Link href={`/members/${m.id}`} className="card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }} className="card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-lg">
+              <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <Avatar name={m.name} path={m.photo_path} size={54} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-bold text-maroon-900">{m.name}</div>
@@ -137,24 +147,34 @@ function Members() {
                   </div>
                   <div className="truncate text-[11px] text-amber-900/45">
                     {m.kulam_name}
-                    {Number(m.old_tax) > 0 && (
+                    {staff && Number(m.old_tax) > 0 && (
                       <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
                         {t("oldTax")} {rupees(m.old_tax)}
                       </span>
                     )}
                   </div>
                 </div>
-                {Number(m.pending_tax) > 0 ? (
-                  <div className="text-right">
-                    <div className="text-[10px] font-semibold uppercase text-red-500">{t("pending")}</div>
-                    <div className="font-display font-extrabold text-red-600">{rupees(m.pending_tax)}</div>
-                  </div>
-                ) : (
-                  <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                    <CheckCircle2 size={14} /> {t("paid")}
-                  </span>
-                )}
+                {staff &&
+                  (Number(m.pending_tax) > 0 ? (
+                    <div className="text-right">
+                      <div className="text-[10px] font-semibold uppercase text-red-500">{t("pending")}</div>
+                      <div className="font-display font-extrabold text-red-600">{rupees(m.pending_tax)}</div>
+                    </div>
+                  ) : (
+                    <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                      <CheckCircle2 size={14} /> {t("paid")}
+                    </span>
+                  ))}
               </Link>
+              {m.phone && (
+                <a
+                  href={`tel:+91${m.phone}`}
+                  aria-label={`${t("call")} ${m.name}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-600/30 transition active:scale-90"
+                >
+                  <Phone size={19} />
+                </a>
+              )}
             </motion.div>
           ))}
         </div>
@@ -167,7 +187,7 @@ function Members() {
         </div>
       )}
 
-      <AddMember open={adding} onClose={() => setAdding(false)} kulams={kulams} members={members || []} onSaved={reload} />
+      <AddMember open={adding} onClose={() => setAdding(false)} kulams={kulams} members={(members || []) as MemberSummary[]} onSaved={reload} />
     </>
   );
 }

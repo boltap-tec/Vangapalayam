@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, IndianRupee, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, IndianRupee, MessageCircle, Pencil, Phone, Trash2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { Avatar } from "@/components/Avatar";
 import { useApp } from "@/components/Providers";
 import { ContactButtons, MemberHero, PaymentTimeline } from "@/components/MemberTax";
 import { ListSkeleton, Modal } from "@/components/ui";
@@ -11,13 +13,15 @@ import { supabase } from "@/lib/supabase";
 import { loadPayments } from "@/lib/data";
 import { normalizePhone } from "@/lib/auth-utils";
 import { fmtDate, rupees } from "@/lib/format";
-import { canCollect, type MemberSummary, type PaymentDetail } from "@/lib/types";
+import { canCollect, type DirectoryMember, type MemberSummary, type PaymentDetail } from "@/lib/types";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 
 export default function MemberPage() {
   const { id } = useParams<{ id: string }>();
   const { t, profile } = useApp();
   const [m, setM] = useState<MemberSummary | null>(null);
+  const [dir, setDir] = useState<DirectoryMember | null>(null);
+  const [missing, setMissing] = useState(false);
   const [pays, setPays] = useState<PaymentDetail[]>([]);
   const [editing, setEditing] = useState(false);
   const [editPay, setEditPay] = useState<PaymentDetail | null>(null);
@@ -25,14 +29,23 @@ export default function MemberPage() {
 
   const load = useCallback(async () => {
     const { data } = await supabase().from("member_summary").select("*").eq("id", id).maybeSingle();
-    setM(data as MemberSummary);
-    setPays(await loadPayments({ memberId: id }));
+    if (data) {
+      setM(data as MemberSummary);
+      setPays(await loadPayments({ memberId: id }));
+      return;
+    }
+    // Not allowed to see this member's tax: show the public contact card instead.
+    const { data: d } = await supabase().from("member_directory").select("*").eq("id", id).maybeSingle();
+    if (d) setDir(d as DirectoryMember);
+    else setMissing(true);
   }, [id]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  if (dir) return <ContactCard d={dir} />;
+  if (missing) return <p className="card p-8 text-center text-amber-900/60">🪔 {t("noResults")}</p>;
   if (!m) return <ListSkeleton rows={4} />;
 
   return (
@@ -159,6 +172,42 @@ function Field({ label, value, onChange, numeric }: { label: string; value: stri
     <div>
       <label className="label">{label}</label>
       <input className="input" inputMode={numeric ? "numeric" : undefined} value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function ContactCard({ d }: { d: DirectoryMember }) {
+  const { t } = useApp();
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      <Link href="/members" className="flex items-center gap-1 font-semibold text-maroon-700">
+        <ArrowLeft size={18} /> {t("members")}
+      </Link>
+      <div className="temple-gradient relative overflow-hidden rounded-3xl p-8 text-center text-white shadow-xl">
+        <div
+          className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-20"
+          style={{ background: "repeating-conic-gradient(rgba(252,211,77,0.7) 0deg 6deg, transparent 6deg 18deg)" }}
+        />
+        <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", damping: 14 }} className="relative mx-auto w-fit">
+          <Avatar name={d.name} path={d.photo_path} size={140} />
+        </motion.div>
+        <div className="relative mt-4 inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-gold-300">
+          {d.ref_number} · {d.kulam_name}
+        </div>
+        <h2 className="relative mt-2 font-display text-3xl font-extrabold">{d.name}</h2>
+        {d.ref_name && <p className="relative text-white/75">{d.ref_name}</p>}
+        {d.phone && <p className="relative mt-2 text-lg tracking-wider text-white/90">📞 {d.phone}</p>}
+      </div>
+      {d.phone && (
+        <div className="grid grid-cols-2 gap-3">
+          <a href={`tel:+91${d.phone}`} className="btn bg-gradient-to-br from-emerald-400 to-emerald-600 py-4 text-lg text-white shadow-lg shadow-emerald-600/30">
+            <Phone size={20} /> {t("call")}
+          </a>
+          <a href={`https://wa.me/91${d.phone}`} target="_blank" className="btn btn-ghost py-4 text-lg">
+            <MessageCircle size={20} /> WhatsApp
+          </a>
+        </div>
+      )}
     </div>
   );
 }

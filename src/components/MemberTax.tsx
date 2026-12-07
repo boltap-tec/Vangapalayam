@@ -98,7 +98,17 @@ export function MemberHero({
           <div className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-gold-300">{m.ref_number} · {m.kulam_name}</div>
           <h2 className="mt-1 font-display text-3xl font-extrabold">{m.name}</h2>
           {m.ref_name && <p className="text-white/75">{m.ref_name}</p>}
-          {m.phone && <p className="mt-1 text-sm text-white/70">📞 {m.phone}</p>}
+          {m.phone && (
+            <a
+              href={`tel:+91${m.phone}`}
+              className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 py-1 pl-1 pr-4 text-sm font-semibold tracking-wide text-white transition hover:bg-white/25 active:scale-95"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 shadow">
+                <Phone size={16} />
+              </span>
+              {m.phone}
+            </a>
+          )}
         </div>
       </div>
       <div className="relative mt-6 grid grid-cols-2 gap-2 text-center">
