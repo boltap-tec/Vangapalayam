@@ -62,8 +62,8 @@ export function ProgressRing({
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fcd34d" />
-            <stop offset="1" stopColor="#f97316" />
+            <stop offset="0" stopColor="#f4d27a" />
+            <stop offset="1" stopColor="#c99a2e" />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.18)" strokeWidth={stroke} fill="none" />

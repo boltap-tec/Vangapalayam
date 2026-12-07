@@ -83,7 +83,7 @@ export function StackedBars({
             const segs = keys.filter((k) => (d.parts[k] || 0) > 0);
             return (
               <g key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)}>
-                <rect x={padL + i * slot} y={padT} width={slot} height={plotH} fill={hover === i ? "rgba(249,115,22,0.06)" : "transparent"} />
+                <rect x={padL + i * slot} y={padT} width={slot} height={plotH} fill={hover === i ? "rgba(201,154,46,0.08)" : "transparent"} />
                 {segs.map((k, si) => {
                   const h = ((d.parts[k] || 0) / max) * plotH;
                   const gap = si > 0 ? 2 : 0;
@@ -174,7 +174,7 @@ export function RankBars({
           <div className="h-3 overflow-hidden rounded-full bg-amber-100/70">
             <motion.div
               className="h-full rounded-full"
-              style={{ background: "linear-gradient(90deg,#c2410c,#8b1e1e)" }}
+              style={{ background: "linear-gradient(90deg,#17694f,#0f4d3a)" }}
               initial={{ width: 0 }}
               animate={{ width: `${(it.value / max) * 100}%` }}
               transition={{ duration: 0.8, delay: i * 0.03 }}

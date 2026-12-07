@@ -34,18 +34,18 @@ export async function buildPdf(title: string, sheets: Record<string, Row[]>): Pr
   const pages: HTMLDivElement[] = [];
   const newPage = (sheet: string, cols: string[]) => {
     const page = document.createElement("div");
-    page.style.cssText = `width:${W}px;height:${H}px;box-sizing:border-box;padding:36px 40px;background:#fff;color:#2b0a0a;font-family:${font};overflow:hidden;`;
+    page.style.cssText = `width:${W}px;height:${H}px;box-sizing:border-box;padding:36px 40px;background:#fff;color:#14261d;font-family:${font};overflow:hidden;`;
     page.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #8b1e1e;padding-bottom:10px;margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #0f4d3a;padding-bottom:10px;margin-bottom:14px">
         <div>
-          <div style="font-size:20px;font-weight:800;color:#8b1e1e">🛕 வாங்கப்பாளையம் திருக்கோவில்</div>
+          <div style="font-size:20px;font-weight:800;color:#0f4d3a">🛕 வாங்கப்பாளையம் திருக்கோவில்</div>
           <div style="font-size:15px;font-weight:700;margin-top:2px">${esc(title)}${sheet && sheet !== title ? " · " + esc(sheet.replace(/_/g, " ")) : ""}</div>
         </div>
-        <div style="font-size:11px;color:#7c5a3a;text-align:right">${today}<br><span data-pn></span></div>
+        <div style="font-size:11px;color:#5b6b5f;text-align:right">${today}<br><span data-pn></span></div>
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.35">
         <thead><tr>${cols
-          .map((c) => `<th style="background:#fdf0dc;color:#5a1010;text-align:left;padding:6px 7px;border:1px solid #ecd9bd;font-weight:700">${esc(c.replace(/_/g, " "))}</th>`)
+          .map((c) => `<th style="background:#eef3e4;color:#0b3a2c;text-align:left;padding:6px 7px;border:1px solid #d6e0c8;font-weight:700">${esc(c.replace(/_/g, " "))}</th>`)
           .join("")}</tr></thead>
         <tbody></tbody>
       </table>`;
@@ -59,12 +59,12 @@ export async function buildPdf(title: string, sheets: Record<string, Row[]>): Pr
     let body = newPage(sheet, cols);
     rows.forEach((r, i) => {
       const tr = document.createElement("tr");
-      tr.style.background = i % 2 ? "#fffaf2" : "#fff";
+      tr.style.background = i % 2 ? "#f7f9f2" : "#fff";
       tr.innerHTML = cols
         .map((c) => {
           const v = r[c];
           const num = typeof v === "number";
-          return `<td style="padding:5px 7px;border:1px solid #f0e2cc;${num ? "text-align:right;white-space:nowrap;" : ""}">${esc(cell(c, v))}</td>`;
+          return `<td style="padding:5px 7px;border:1px solid #e3eadb;${num ? "text-align:right;white-space:nowrap;" : ""}">${esc(cell(c, v))}</td>`;
         })
         .join("");
       body.appendChild(tr);

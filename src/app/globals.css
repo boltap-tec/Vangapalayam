@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --color-maroon-50: #fdf2f2;
-  --color-maroon-100: #fbe3e3;
-  --color-maroon-200: #f5c2c2;
-  --color-maroon-500: #a52a2a;
-  --color-maroon-600: #8b1e1e;
-  --color-maroon-700: #721616;
-  --color-maroon-800: #5a1010;
-  --color-maroon-900: #3f0a0a;
-  --color-saffron-50: #fff7ed;
-  --color-saffron-100: #ffedd5;
-  --color-saffron-200: #fed7aa;
-  --color-saffron-300: #fdba74;
-  --color-saffron-400: #fb923c;
-  --color-saffron-500: #f97316;
-  --color-saffron-600: #ea580c;
-  --color-gold-300: #fcd34d;
-  --color-gold-400: #fbbf24;
-  --color-gold-500: #d4a017;
-  --color-gold-600: #b8860b;
-  --color-cream: #fffaf2;
+  /* Theme: temple green and gold. "maroon" = primary green ramp, "saffron" = brass gold. */
+  --color-maroon-50: #eef6f1;
+  --color-maroon-100: #d7ebe0;
+  --color-maroon-200: #b0d6c2;
+  --color-maroon-500: #17694f;
+  --color-maroon-600: #0f4d3a;
+  --color-maroon-700: #0c4232;
+  --color-maroon-800: #0b3a2c;
+  --color-maroon-900: #072619;
+  --color-saffron-50: #fbf6e9;
+  --color-saffron-100: #f6ebcc;
+  --color-saffron-200: #eedb9f;
+  --color-saffron-300: #e3c56f;
+  --color-saffron-400: #d8b04a;
+  --color-saffron-500: #c99a2e;
+  --color-saffron-600: #9c7417;
+  --color-gold-300: #f4d27a;
+  --color-gold-400: #e9be52;
+  --color-gold-500: #c99a2e;
+  --color-gold-600: #a67c1a;
+  --color-cream: #f6f8f1;
   --font-sans: var(--font-tamil), var(--font-latin), system-ui, sans-serif;
   --font-display: var(--font-display-face), var(--font-tamil), serif;
 }
@@ -32,7 +33,7 @@
 html,
 body {
   background: var(--color-cream);
-  color: #2b1a12;
+  color: #14261d;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
@@ -40,9 +41,9 @@ body {
 body {
   font-family: var(--font-sans);
   background-image:
-    radial-gradient(circle at 1px 1px, rgba(184, 134, 11, 0.09) 1px, transparent 0),
-    radial-gradient(circle at 100% 0%, rgba(249, 115, 22, 0.08), transparent 40%),
-    radial-gradient(circle at 0% 100%, rgba(139, 30, 30, 0.06), transparent 45%);
+    radial-gradient(circle at 1px 1px, rgba(166, 124, 26, 0.09) 1px, transparent 0),
+    radial-gradient(circle at 100% 0%, rgba(201, 154, 46, 0.1), transparent 40%),
+    radial-gradient(circle at 0% 100%, rgba(15, 77, 58, 0.07), transparent 45%);
   background-size: 22px 22px, 100% 100%, 100% 100%;
   background-attachment: fixed;
 }
@@ -52,11 +53,11 @@ body {
 }
 
 .temple-gradient {
-  background: linear-gradient(135deg, #5a1010 0%, #8b1e1e 45%, #c2410c 100%);
+  background: linear-gradient(135deg, #072619 0%, #0f4d3a 55%, #17694f 100%);
 }
 
 .gold-text {
-  background: linear-gradient(90deg, #fcd34d, #fff1c1, #fbbf24);
+  background: linear-gradient(90deg, #f4d27a, #fff4cf, #e9be52);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -64,15 +65,15 @@ body {
 
 .card {
   background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(184, 134, 11, 0.18);
+  border: 1px solid rgba(15, 77, 58, 0.12);
   border-radius: 1.25rem;
-  box-shadow: 0 1px 2px rgba(90, 16, 16, 0.04), 0 8px 24px -12px rgba(90, 16, 16, 0.18);
+  box-shadow: 0 1px 2px rgba(11, 58, 44, 0.04), 0 8px 24px -12px rgba(11, 58, 44, 0.18);
 }
 
 .input {
   width: 100%;
   border-radius: 0.9rem;
-  border: 1.5px solid #ead9c4;
+  border: 1.5px solid #d9e3d1;
   background: #fff;
   padding: 0.8rem 1rem;
   font-size: 1rem;
@@ -81,14 +82,14 @@ body {
 }
 .input:focus {
   border-color: var(--color-saffron-500);
-  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.15);
+  box-shadow: 0 0 0 4px rgba(201, 154, 46, 0.2);
 }
 
 .label {
   display: block;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #7a4b2a;
+  color: #3f5a48;
   margin-bottom: 0.35rem;
 }
 
@@ -111,14 +112,14 @@ body {
   pointer-events: none;
 }
 .btn-primary {
-  color: #fff;
-  background: linear-gradient(135deg, #8b1e1e, #ea580c);
-  box-shadow: 0 8px 20px -8px rgba(234, 88, 12, 0.7);
+  color: #0b3a2c;
+  background: linear-gradient(135deg, #f0cd6b, #c99a2e);
+  box-shadow: 0 8px 20px -8px rgba(166, 124, 26, 0.7);
 }
 .btn-ghost {
   background: #fff;
-  border: 1.5px solid #ead9c4;
-  color: #5a1010;
+  border: 1.5px solid #d9e3d1;
+  color: #0b3a2c;
 }
 .btn-danger {
   background: #fee2e2;
@@ -126,7 +127,7 @@ body {
 }
 
 .shimmer {
-  background: linear-gradient(90deg, #f3e7d6 0%, #fbf3e7 50%, #f3e7d6 100%);
+  background: linear-gradient(90deg, #e6ecdf 0%, #f4f7ee 50%, #e6ecdf 100%);
   background-size: 200% 100%;
   animation: shimmer 1.3s infinite linear;
   border-radius: 0.75rem;

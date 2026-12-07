@@ -7,9 +7,9 @@ import { initials } from "@/lib/format";
 const PALETTE = [
   "from-saffron-400 to-maroon-600",
   "from-gold-400 to-saffron-600",
-  "from-rose-400 to-maroon-700",
-  "from-amber-300 to-orange-600",
-  "from-orange-400 to-red-700",
+  "from-emerald-400 to-maroon-700",
+  "from-amber-300 to-saffron-600",
+  "from-teal-400 to-maroon-800",
 ];
 
 function hash(s: string) {

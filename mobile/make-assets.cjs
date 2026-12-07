@@ -4,7 +4,7 @@ const fs = require("fs");
 const svg = fs.readFileSync("../public/icon.svg", "utf8");
 // Logo without the rounded background, for the adaptive-icon foreground
 const glyph = svg.replace(/<rect width="512" height="512"[^>]*\/>/, "");
-const bg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a1010"/><stop offset="0.5" stop-color="#8b1e1e"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs><rect width="512" height="512" fill="url(#bg)"/></svg>`;
+const bg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#072619"/><stop offset="0.55" stop-color="#0f4d3a"/><stop offset="1" stop-color="#17694f"/></linearGradient></defs><rect width="512" height="512" fill="url(#bg)"/></svg>`;
 const full = svg.replace(/rx="112"/, "");
 (async () => {
   await sharp(Buffer.from(full), { density: 300 }).resize(1024, 1024).png().toFile("assets/icon-only.png");
@@ -16,7 +16,7 @@ const full = svg.replace(/rx="112"/, "");
   // splash: logo centred on maroon
   const logo = await sharp(Buffer.from(svg), { density: 300 }).resize(700, 700).png().toBuffer();
   for (const f of ["splash.png", "splash-dark.png"])
-    await sharp({ create: { width: 2732, height: 2732, channels: 4, background: "#8b1e1e" } })
+    await sharp({ create: { width: 2732, height: 2732, channels: 4, background: "#0f4d3a" } })
       .composite([{ input: logo, gravity: "center" }]).png().toFile("assets/" + f);
   console.log("assets ok");
 })();

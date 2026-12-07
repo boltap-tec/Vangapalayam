@@ -8,12 +8,12 @@
     "errorPath": "offline.html"
   },
   "android": {
-    "backgroundColor": "#8b1e1e"
+    "backgroundColor": "#0f4d3a"
   },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1200,
-      "backgroundColor": "#8b1e1e",
+      "backgroundColor": "#0f4d3a",
       "showSpinner": false
     }
   }
