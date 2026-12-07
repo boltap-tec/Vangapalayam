@@ -14,6 +14,8 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
 import type { Kulam, PaymentDetail } from "@/lib/types";
+import { makeMatcher } from "@/lib/search";
+import { ShowMore } from "@/components/ShowMore";
 
 const PAGE = 60;
 
@@ -59,11 +61,9 @@ function Receipts() {
 
   const list = useMemo(() => {
     if (!rows) return [];
-    const s = q.trim().toLowerCase();
+    const match = makeMatcher(q);
     return rows.filter(
-      (r) =>
-        (!mode || r.mode === mode) &&
-        (!s || r.member_name.toLowerCase().includes(s) || r.ref_number.toLowerCase().includes(s) || String(r.receipt_no).includes(s) || (r.ref_name || "").toLowerCase().includes(s))
+      (r) => (!mode || r.mode === mode) && match(r.member_name, r.ref_number, String(r.receipt_no), r.ref_name)
     );
   }, [rows, q, mode]);
 
@@ -250,9 +250,7 @@ function Receipts() {
             </table>
           </div>
           {list.length > limit && (
-            <div className="mt-5 text-center">
-              <button onClick={() => setLimit(limit + PAGE)} className="btn btn-ghost">+{Math.min(PAGE, list.length - limit)}</button>
-            </div>
+            <ShowMore shown={limit} total={list.length} step={PAGE} onShow={setLimit} />
           )}
         </>
       )}

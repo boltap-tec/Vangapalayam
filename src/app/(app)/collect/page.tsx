@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import { canCollect, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
+import { makeMatcher } from "@/lib/search";
 
 export default function CollectPage() {
   return (
@@ -94,11 +95,11 @@ function Collect() {
 
   const results = useMemo(() => {
     if (!members || !kulamId) return [];
-    const s = q.trim().toLowerCase();
+    const match = makeMatcher(q);
     return members
       .filter((m) => m.kulam_id === kulamId)
       .filter((m) => book === "new" || Number(m.old_tax) > 0)
-      .filter((m) => !s || m.name.toLowerCase().includes(s) || m.ref_number.toLowerCase().includes(s) || (m.ref_name || "").toLowerCase().includes(s) || (m.phone || "").includes(s));
+      .filter((m) => match(m.name, m.ref_number, m.ref_name, m.phone));
   }, [members, kulamId, q, book]);
 
   const isOld = book === "old";

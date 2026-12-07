@@ -15,6 +15,7 @@ import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/da
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 import { canCollect, isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
+import { makeMatcher } from "@/lib/search";
 
 /** Old tax register: its own member ledger and its own receipt book, never mixed with new tax. */
 export default function OldTaxPage() {
@@ -56,19 +57,19 @@ export default function OldTaxPage() {
   }, [members, kulam]);
 
   const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const match = makeMatcher(q);
     return (members || [])
       .filter((m) => !kulam || m.kulam_id === kulam)
       .filter((m) => (status === "pending" ? Number(m.old_pending) > 0 : status === "cleared" ? Number(m.old_pending) <= 0 : true))
-      .filter((m) => !s || m.name.toLowerCase().includes(s) || m.ref_number.toLowerCase().includes(s) || (m.ref_name || "").toLowerCase().includes(s) || (m.phone || "").includes(s))
+      .filter((m) => match(m.name, m.ref_number, m.ref_name, m.phone))
       .sort((a, b) => Number(b.old_pending) - Number(a.old_pending));
   }, [members, kulam, status, q]);
 
   const recList = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const match = makeMatcher(q);
     return (receipts || [])
       .filter((r) => !kulam || r.kulam_id === kulam)
-      .filter((r) => !s || r.member_name.toLowerCase().includes(s) || r.ref_number.toLowerCase().includes(s) || String(r.receipt_no).includes(s));
+      .filter((r) => match(r.member_name, r.ref_number, String(r.receipt_no)));
   }, [receipts, kulam, q]);
 
   function doExport(kind: ExportKind) {

@@ -12,9 +12,11 @@ import { Avatar } from "@/components/Avatar";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { exportFile, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
+import { makeMatcher } from "@/lib/search";
 import { rupees, todayStamp } from "@/lib/format";
 import { normalizePhone } from "@/lib/auth-utils";
 import { isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
+import { ShowMore } from "@/components/ShowMore";
 
 /** Staff get full rows with tax; members get directory rows (no tax). */
 type Row = DirectoryMember & Partial<MemberSummary>;
@@ -95,20 +97,14 @@ function Members() {
 
   const list = useMemo(() => {
     if (!members) return [];
-    const s = q.trim().toLowerCase();
+    const match = makeMatcher(q);
     return members.filter((m) => {
       if (m.active === false) return false;
       if (kulam && m.kulam_id !== kulam) return false;
       if (status === "pending" && !(Number(m.new_pending) > 0)) return false;
       if (status === "paid" && !(Number(m.new_pending) <= 0)) return false;
       if (status === "old" && !(Number(m.old_pending) > 0)) return false;
-      if (!s) return true;
-      return (
-        m.name.toLowerCase().includes(s) ||
-        m.ref_number.toLowerCase().includes(s) ||
-        (m.ref_name || "").toLowerCase().includes(s) ||
-        (m.phone || "").includes(s)
-      );
+      return match(m.name, m.ref_number, m.ref_name, m.phone);
     });
   }, [members, q, kulam, status]);
 
@@ -217,11 +213,7 @@ function Members() {
         </div>
       )}
       {list.length > limit && (
-        <div className="mt-5 text-center">
-          <button onClick={() => setLimit(limit + PAGE)} className="btn btn-ghost">
-            +{Math.min(PAGE, list.length - limit)}
-          </button>
-        </div>
+        <ShowMore shown={limit} total={list.length} step={PAGE} onShow={setLimit} />
       )}
 
       <AddMember open={adding} onClose={() => setAdding(false)} kulams={kulams} members={(members || []) as MemberSummary[]} onSaved={reload} />

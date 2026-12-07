@@ -11,6 +11,7 @@ import { ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { fetchAll } from "@/lib/data";
 import { ROLE_LABEL, type Kulam, type Profile, type Role } from "@/lib/types";
+import { makeMatcher } from "@/lib/search";
 
 const ROLE_ORDER: Role[] = ["super", "admin", "collector", "viewer", "member"];
 
@@ -50,10 +51,10 @@ export default function UsersPage() {
   }, []);
 
   const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const match = makeMatcher(q);
     return (users || [])
       .filter((u) => roleFilter === "all" || u.role !== "member")
-      .filter((u) => !s || u.phone.includes(s) || (u.display_name || "").toLowerCase().includes(s))
+      .filter((u) => match(u.phone, u.display_name))
       .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
   }, [users, q, roleFilter]);
 
