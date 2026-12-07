@@ -63,8 +63,19 @@ function Members() {
     }
   }, [members, saved.y]);
 
+  // A kulam collector sees tax only for their own kulams (RLS), but contacts for
+  // the whole village: merge the directory in as contact-only rows.
+  const load = async (): Promise<Row[]> => {
+    if (!staff) return loadDirectory();
+    if (profile?.role !== "collector") return loadMembers();
+    const [own, all] = await Promise.all([loadMembers(), loadDirectory()]);
+    const mine = new Set(own.map((m) => m.id));
+    return [...own, ...all.filter((d) => !mine.has(d.id))].sort((a, b) =>
+      a.ref_number.localeCompare(b.ref_number, undefined, { numeric: true })
+    );
+  };
   const reload = () =>
-    (staff ? loadMembers() : loadDirectory())
+    load()
       .then((r) => {
         setFailed(false);
         setMembers(r as Row[]);
@@ -105,7 +116,7 @@ function Members() {
 
   function doExport(kind: ExportKind) {
     return exportFile(kind, `members-${todayStamp()}`, {
-      Members: list.map((m) => ({
+      Members: list.filter((m) => m.new_tax !== undefined).map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,
         Ref_Name: m.ref_name,
@@ -180,7 +191,7 @@ function Members() {
                   <div className="truncate text-xs text-amber-900/55">
                     {m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""} · {m.kulam_name}
                   </div>
-                  {staff && (
+                  {staff && m.new_tax !== undefined && (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {Number(m.new_pending) > 0 ? (
                         <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
