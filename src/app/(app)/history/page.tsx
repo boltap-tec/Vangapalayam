@@ -191,12 +191,12 @@ export default function HistoryPage() {
             { value: "INSERT", label: `➕ ${t("added")}` },
           ]}
         />
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {kinds.map((k) => (
             <button
               key={k}
               onClick={() => setKind(k)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ${kind === k ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 sm:px-3.5 sm:py-1.5 sm:text-sm ${kind === k ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}
             >
               {k === "all" ? t("all") : `${TABLE[k][0]} ${L(TABLE[k][1], TABLE[k][2])}`}
             </button>

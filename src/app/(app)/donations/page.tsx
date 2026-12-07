@@ -7,7 +7,7 @@ import { useApp } from "@/components/Providers";
 import { CallButton } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { donationMessage, whatsappUrl } from "@/lib/data";
+import { donationMessage, whatsappUrl, openExternal } from "@/lib/data";
 import { normalizePhone } from "@/lib/auth-utils";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
 import type { Donation } from "@/lib/types";
@@ -101,7 +101,7 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
     setBusy(false);
     if (error) return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
     toast(t("saved"));
-    if (phone) window.open(whatsappUrl(phone, donationMessage(row)), "_blank");
+    if (phone) openExternal(whatsappUrl(phone, donationMessage(row)));
     setF({ receipt_no: "", name: "", phone: "", paid_on: todayISO(), amount: "", mode: "Cash", remarks: "" });
     onSaved();
     onClose();

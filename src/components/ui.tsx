@@ -183,7 +183,7 @@ export function Segmented<T extends string>({
           type="button"
           key={o.value}
           onClick={() => onChange(o.value)}
-          className="relative flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-semibold"
+          className="relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-semibold sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-sm"
         >
           {value === o.value && (
             <motion.span
@@ -192,7 +192,7 @@ export function Segmented<T extends string>({
               transition={{ type: "spring", damping: 25, stiffness: 350 }}
             />
           )}
-          <span className={`relative flex items-center gap-1.5 ${value === o.value ? "text-maroon-700" : "text-amber-900/60"}`}>
+          <span className={`relative flex items-center gap-1 text-center leading-tight sm:gap-1.5 ${value === o.value ? "text-maroon-700" : "text-amber-900/60"}`}>
             {o.icon}
             {o.label}
           </span>

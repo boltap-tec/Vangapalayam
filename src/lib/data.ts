@@ -113,6 +113,24 @@ export function donationMessage(d: { name: string; receipt_no: number; paid_on: 
   ].join("\n");
 }
 
+type CapPlugins = {
+  Filesystem?: { writeFile(o: { path: string; data: string; directory: string }): Promise<{ uri: string }> };
+  Share?: { share(o: { title?: string; files?: string[]; dialogTitle?: string }): Promise<unknown> };
+};
+type Cap = { isNativePlatform?: () => boolean; Plugins?: CapPlugins };
+/** The Android app (Capacitor) injects window.Capacitor into the live site. */
+function cap(): Cap | null {
+  const c = (globalThis as { Capacitor?: Cap }).Capacitor;
+  return c?.isNativePlatform?.() ? c : null;
+}
+export const isApp = () => !!cap();
+
+/** Open WhatsApp / external links: a new tab on the web, the real app inside the Android app. */
+export function openExternal(url: string) {
+  if (cap()) window.location.href = url;
+  else window.open(url, "_blank");
+}
+
 export function whatsappUrl(phone: string | null | undefined, text: string) {
   const p = phone ? `91${phone}` : "";
   return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
@@ -123,6 +141,14 @@ export async function exportExcel(filename: string, sheets: Record<string, Recor
   const wb = XLSX.utils.book_new();
   for (const [name, rows] of Object.entries(sheets)) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name.slice(0, 31));
+  }
+  const c = cap();
+  if (c?.Plugins?.Filesystem && c.Plugins.Share) {
+    // Android app: save to cache and open the share sheet (WhatsApp, Drive, Files…)
+    const data = XLSX.write(wb, { bookType: "xlsx", type: "base64" }) as string;
+    const { uri } = await c.Plugins.Filesystem.writeFile({ path: filename, data, directory: "CACHE" });
+    await c.Plugins.Share.share({ title: filename, files: [uri], dialogTitle: filename });
+    return;
   }
   XLSX.writeFile(wb, filename);
 }

@@ -9,7 +9,7 @@ import { useApp } from "./Providers";
 import type { MemberSummary, PaymentDetail } from "@/lib/types";
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
-import { bankDetails, taxMessage, whatsappUrl, type Book } from "@/lib/data";
+import { bankDetails, taxMessage, whatsappUrl, type Book, openExternal } from "@/lib/data";
 
 /** Square-crop and shrink a photo before upload so it loads fast on phones. */
 async function resizeImage(file: File, size = 512): Promise<Blob> {
@@ -232,7 +232,7 @@ export function ContactButtons({ m, payments, oldPayments = [] }: { m: MemberSum
   if (!m.phone) return null;
   async function wa() {
     const bank = await bankDetails();
-    window.open(whatsappUrl(m.phone, taxMessage(m, payments, bank, undefined, oldPayments)), "_blank");
+    openExternal(whatsappUrl(m.phone, taxMessage(m, payments, bank, undefined, oldPayments)));
   }
   return (
     <div className="grid grid-cols-2 gap-3">

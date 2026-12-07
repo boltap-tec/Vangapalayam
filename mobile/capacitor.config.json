@@ -1,0 +1,20 @@
+{
+  "appId": "app.vangapalayam.temple",
+  "appName": "வாங்கப்பாளையம்",
+  "webDir": "www",
+  "server": {
+    "url": "https://vangapalayam.vercel.app",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#8b1e1e"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#8b1e1e",
+      "showSpinner": false
+    }
+  }
+}

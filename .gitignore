@@ -46,3 +46,8 @@ next-env.d.ts
 # local photo/data files
 /photos
 *.xlsx
+
+# mobile app
+/mobile/node_modules
+/mobile/android/build.log
+/mobile/android/build.err

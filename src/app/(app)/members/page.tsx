@@ -141,12 +141,12 @@ function Members() {
         }
       />
 
-      <div className="sticky top-[100px] z-30 -mx-4 mb-4 space-y-3 bg-cream/90 px-4 py-2 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0">
+      <div className="mb-4 space-y-2.5 md:space-y-3">
         <div className="relative">
           <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
           <input className="input !pl-11" placeholder={t("search")} value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
         </div>
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
+        <div className="flex flex-wrap gap-1.5 md:gap-2">
           <Chip active={kulam === null} onClick={() => setKulam(null)}>{t("allKulams")}</Chip>
           {visibleKulams.map((k) => (
             <Chip key={k.id} active={kulam === k.id} onClick={() => { setKulam(k.id); setLimit(PAGE); }}>
@@ -223,7 +223,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   return (
     <button
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
+      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition md:px-4 md:py-2 md:text-sm ${
         active ? "bg-maroon-600 text-white shadow-md shadow-maroon-600/30" : "bg-white text-maroon-800 ring-1 ring-amber-200"
       }`}
     >

@@ -133,12 +133,12 @@ function Receipts() {
       </div>
 
       <div className="card mb-4 space-y-3 p-4">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {presets.map(([label, f, tt]) => (
             <button
               key={label}
               onClick={() => { setFrom(f); setTo(tt); }}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${from === f && to === tt ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 sm:px-4 sm:py-1.5 sm:text-sm ${from === f && to === tt ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}
             >
               {label}
             </button>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">வாங்கப்பாளையம்</string>
+    <string name="title_activity_main">வாங்கப்பாளையம்</string>
+    <string name="package_name">app.vangapalayam.temple</string>
+    <string name="custom_url_scheme">app.vangapalayam.temple</string>
+</resources>

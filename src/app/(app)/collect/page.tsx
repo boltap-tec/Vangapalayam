@@ -9,7 +9,7 @@ import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book } from "@/lib/data";
+import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import { canCollect, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
 
@@ -143,7 +143,7 @@ function Collect() {
       loadPayments({ memberId: done.m.id }, "new"),
       Number(done.m.old_tax) > 0 ? loadPayments({ memberId: done.m.id }, "old") : Promise.resolve([]),
     ]);
-    window.open(whatsappUrl(done.m.phone, taxMessage(done.m, news, bank, done.p, olds, done.book)), "_blank");
+    openExternal(whatsappUrl(done.m.phone, taxMessage(done.m, news, bank, done.p, olds, done.book)));
   }
 
   function reset() {
@@ -267,14 +267,14 @@ function Collect() {
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display text-2xl font-bold text-saffron-600">₹</span>
                 <input className="input !pl-10 !py-4 font-display text-3xl font-extrabold text-maroon-900" inputMode="numeric" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
               </div>
-              <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+              <div className="mt-2 flex flex-wrap gap-1.5 sm:gap-2">
                 {[5000, 10000, 15000, 20000, 30000].map((v) => (
-                  <button key={v} type="button" onClick={() => setAmount(String(v))} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${amt === v ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}>
+                  <button key={v} type="button" onClick={() => setAmount(String(v))} className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 sm:px-4 sm:py-1.5 sm:text-sm ${amt === v ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}>
                     {rupees(v)}
                   </button>
                 ))}
                 {pendingNow > 0 && (
-                  <button type="button" onClick={() => setAmount(String(pendingNow))} className="shrink-0 rounded-full bg-gold-400 px-4 py-1.5 text-sm font-bold text-maroon-900">
+                  <button type="button" onClick={() => setAmount(String(pendingNow))} className="rounded-full bg-gold-400 px-3 py-1 text-xs font-bold sm:px-4 sm:py-1.5 sm:text-sm text-maroon-900">
                     {t("pending")} {rupees(pendingNow)}
                   </button>
                 )}
