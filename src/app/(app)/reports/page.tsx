@@ -9,7 +9,7 @@ import { useApp } from "@/components/Providers";
 import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
-import { Legend, MODE_COLORS, RankBars, SegmentBar, STATUS_COLORS, StackedBars, short } from "@/components/charts";
+import { RankBars, SegmentBar, STATUS_COLORS, short } from "@/components/charts";
 import { exportExcel, loadMembers, loadPayments } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
@@ -206,19 +206,6 @@ export default function ReportsPage() {
             <Tile icon={<Users2 size={18} />} label={L("செலுத்திய குடும்பங்கள்", "Families who paid")} value={<>{r.payers}<span className="text-base text-amber-900/50"> / {r.ms.length}</span></>} />
             <Tile icon={<Hourglass size={18} />} label={L("புதிய வரி நிலுவை", "New tax pending")} value={<CountUp value={r.pendingTotal} />} />
           </div>
-
-          {/* Monthly trend */}
-          <Section icon={<TrendingUp size={20} />} title={L("மாதாந்திர வசூல்", "Monthly collection")}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <Legend items={MODES.map((k) => ({ label: k, color: MODE_COLORS[k], value: short(r.modes[k] || 0) }))} />
-              {r.best.v > 0 && (
-                <span className="rounded-full bg-gold-300/40 px-3 py-1 text-xs font-semibold text-maroon-800">
-                  🏆 {L("அதிக வசூல்", "Best month")}: {r.best.label} · {rupees(r.best.v)}
-                </span>
-              )}
-            </div>
-            {r.ps.length ? <StackedBars data={r.monthly} keys={MODES} /> : <p className="py-10 text-center text-amber-900/50">{t("noResults")}</p>}
-          </Section>
 
           <div className="grid gap-6">
             {/* Old tax */}
