@@ -638,3 +638,10 @@ begin
 end $$;
 revoke all on function restore_deleted(bigint) from anon, public;
 grant execute on function restore_deleted(bigint) to authenticated;
+
+-- ---------- Follow-up grants ----------------------------------------
+grant select on member_summary, kulam_summary, payment_details, old_payment_details,
+  member_directory, audit_details to service_role;
+grant execute on function village_progress() to service_role;
+revoke all on function next_old_receipt_no(), old_receipt_exists(int) from anon, public;
+grant execute on function next_old_receipt_no(), old_receipt_exists(int) to authenticated, service_role;
