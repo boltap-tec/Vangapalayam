@@ -1,28 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Megaphone } from "lucide-react";
 import { useApp } from "./Providers";
-import { countdown, liveLines, useNotices } from "@/lib/notices";
-import { isStaff } from "@/lib/types";
+import { countdown, useNotices } from "@/lib/notices";
 
 /**
  * Running news ticker. Before login: public notices only.
- * After login: all live notices + live collection progress (+ the member's own status).
+ * After login: all live notices. Only what the admin posts — no automatic tax figures.
  */
 export function Ticker({ onClick, variant = "dark" }: { onClick?: () => void; variant?: "dark" | "light" }) {
-  const { session, profile, lang } = useApp();
+  const { session, lang } = useApp();
   const signedIn = !!session;
   const { notices } = useNotices(signedIn);
-  const [live, setLive] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!signedIn || !profile) {
-      setLive([]);
-      return;
-    }
-    liveLines(lang, profile.phone, isStaff(profile.role)).then(setLive).catch(() => setLive([]));
-  }, [signedIn, profile, lang]);
 
   const items = [
     ...notices
@@ -31,7 +20,6 @@ export function Ticker({ onClick, variant = "dark" }: { onClick?: () => void; va
         const cd = countdown(n, lang);
         return `${n.emoji || "📢"} ${n.title}${cd ? ` — ${cd}` : ""}`;
       }),
-    ...live,
   ];
   if (!items.length) items.push(lang === "ta" ? "🙏 ஓம் ஸ்ரீ பகவதி அம்மன் துணை" : "🙏 Om Sri Bagavathi Amman Thunai");
 
