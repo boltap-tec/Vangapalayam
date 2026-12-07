@@ -71,6 +71,7 @@ const dict = {
   noResults: ["எதுவும் கிடைக்கவில்லை", "Nothing found"],
   shownOf: ["{a} / {b} பேர் காட்டப்படுகிறது", "Showing {a} of {b}"],
   showMore: ["மேலும் {n} காட்டு", "Show {n} more"],
+  noPhone: ["இவருக்கு கைபேசி எண் இல்லை — WhatsApp / SMS அனுப்ப முடியாது", "No mobile number — can't send WhatsApp / SMS"],
   showAll: ["அனைத்தையும் காட்டு", "Show all"],
   collectFor: ["வரி வசூல்", "Collect tax"],
   selectMember: ["உறுப்பினரை தேர்வு செய்யவும்", "Select a member"],

@@ -3,13 +3,13 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Banknote, CheckCircle2, CreditCard, MessageCircle, QrCode, Search, X, Plus, AlertCircle } from "lucide-react";
+import { Banknote, CheckCircle2, CreditCard, MessageCircle, MessageSquareText, QrCode, Search, X, Plus, AlertCircle } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal } from "@/lib/data";
+import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal, openSms, receiptSms, smsUrl } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import { canCollect, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
 import { makeMatcher } from "@/lib/search";
@@ -366,10 +366,17 @@ function SuccessOverlay({ done, onWa, onNew }: { done: { m: MemberSummary; p: Pa
                 </div>
               )}
             </div>
-            {done.m.phone && (
-              <button onClick={onWa} className="btn mb-3 w-full bg-emerald-600 py-3.5 text-white shadow-lg shadow-emerald-600/30">
-                <MessageCircle size={20} /> {t("sendWhatsapp")}
-              </button>
+            {done.m.phone ? (
+              <div className="mb-3 grid grid-cols-2 gap-2">
+                <button onClick={onWa} className="btn bg-emerald-600 py-3.5 text-white shadow-lg shadow-emerald-600/30">
+                  <MessageCircle size={20} /> WhatsApp
+                </button>
+                <button onClick={() => openSms(smsUrl(done.m.phone, receiptSms(done.m, done.p, done.book)))} className="btn bg-sky-600 py-3.5 text-white shadow-lg shadow-sky-600/30">
+                  <MessageSquareText size={20} /> SMS
+                </button>
+              </div>
+            ) : (
+              <p className="mb-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900/70">📵 {t("noPhone")}</p>
             )}
             <button onClick={onNew} className="btn btn-ghost w-full">
               <Plus size={18} /> {t("newReceipt")}

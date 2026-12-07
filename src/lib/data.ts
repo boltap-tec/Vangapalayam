@@ -101,6 +101,25 @@ export function taxMessage(
     .join("\n");
 }
 
+/** Short receipt for SMS (Tamil SMS is billed per 70 characters, so keep it brief). */
+export function receiptSms(m: MemberSummary, p: PaymentDetail, book: Book = "new") {
+  const hasOld = Number(m.old_tax) > 0;
+  return [
+    `வாங்கப்பாளையம் கோவில்: ${m.name} (${m.ref_number})`,
+    `${book === "old" ? "பழைய வரி " : ""}ரசீது #${p.receipt_no}, ${fmtDate(p.paid_on)}, Rs.${Number(p.amount)} பெறப்பட்டது.`,
+    `நிலுவை Rs.${Number(m.new_pending)}${hasOld ? `, பழைய நிலுவை Rs.${Number(m.old_pending)}` : ""}. நன்றி.`,
+  ].join("\n");
+}
+
+export function smsUrl(phone: string | null | undefined, text: string) {
+  return `sms:${phone ? `+91${phone}` : ""}?body=${encodeURIComponent(text)}`;
+}
+
+/** sms: links open the phone's Messages app; no new tab, on the web or in the Android app. */
+export function openSms(url: string) {
+  window.location.href = url;
+}
+
 export function donationMessage(d: { name: string; receipt_no: number; paid_on: string; amount: number }) {
   return [
     `திரு/திருமதி ${d.name} அவர்களே,`,
