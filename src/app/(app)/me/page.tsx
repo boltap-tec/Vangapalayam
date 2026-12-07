@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Languages, LogOut } from "lucide-react";
+import { Camera, DatabaseBackup, Languages, LogOut } from "lucide-react";
+import { downloadBackup } from "@/lib/data";
 import { motion } from "framer-motion";
 import { useApp } from "@/components/Providers";
 import { Avatar } from "@/components/Avatar";
@@ -18,6 +19,31 @@ async function squareJpeg(file: File, size = 512): Promise<Blob> {
   c.width = c.height = size;
   c.getContext("2d")!.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
   return new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.85));
+}
+
+function BackupSection() {
+  const { t, toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    setBusy(true);
+    try {
+      await downloadBackup();
+      toast(t("backupDone"));
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card p-5">
+      <h2 className="mb-1 font-display text-lg font-bold text-maroon-800">💾 {t("backup")}</h2>
+      <p className="mb-3 text-sm text-amber-900/60">{t("backupNote")}</p>
+      <button onClick={run} disabled={busy} className="btn btn-primary">
+        <DatabaseBackup size={18} /> {busy ? t("loading") : t("downloadBackup")}
+      </button>
+    </section>
+  );
 }
 
 export default function MePage() {
@@ -76,6 +102,8 @@ export default function MePage() {
         <h2 className="mb-3 font-display text-lg font-bold text-maroon-800">{t("changePassword")}</h2>
         <ChangePasswordForm />
       </section>
+
+      {profile.role === "super" && <BackupSection />}
 
       <section>
         <h2 className="mb-3 font-display text-xl font-bold text-maroon-800">{t("myTax")}</h2>

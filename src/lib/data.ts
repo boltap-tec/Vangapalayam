@@ -173,6 +173,37 @@ export async function exportFile(kind: ExportKind, base: string, sheets: Record<
   doc.save(filename);
 }
 
+/** Save a downloaded file: share sheet in the Android app, normal download on the web. */
+export async function saveBlob(filename: string, blob: Blob) {
+  const c = cap();
+  if (c?.Plugins?.Filesystem && c.Plugins.Share) {
+    const data = await new Promise<string>((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1]);
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+    const { uri } = await c.Plugins.Filesystem.writeFile({ path: filename, data, directory: "CACHE" });
+    await c.Plugins.Share.share({ title: filename, files: [uri], dialogTitle: filename });
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Super admin: download the full backup (every table) as Excel. */
+export async function downloadBackup() {
+  const { data: s } = await supabase().auth.getSession();
+  const res = await fetch("/api/backup", { headers: { authorization: `Bearer ${s.session?.access_token}` }, cache: "no-store" });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || `Backup failed (${res.status})`);
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] || "Vangapalayam-backup.xlsx";
+  await saveBlob(name, await res.blob());
+}
+
 export async function exportExcel(filename: string, sheets: Record<string, Record<string, unknown>[]>) {
   const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
