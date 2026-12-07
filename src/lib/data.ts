@@ -136,6 +136,24 @@ export function whatsappUrl(phone: string | null | undefined, text: string) {
   return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
 }
 
+export type ExportKind = "xlsx" | "pdf";
+
+/** Export the same data as Excel or PDF. `base` is the file name without extension. */
+export async function exportFile(kind: ExportKind, base: string, sheets: Record<string, Record<string, unknown>[]>, title?: string) {
+  if (kind === "xlsx") return exportExcel(`${base}.xlsx`, sheets);
+  const { buildPdf } = await import("./pdf");
+  const filename = `${base}.pdf`;
+  const doc = await buildPdf(title || base, sheets);
+  const c = cap();
+  if (c?.Plugins?.Filesystem && c.Plugins.Share) {
+    const data = (doc.output("datauristring") as string).split(",")[1];
+    const { uri } = await c.Plugins.Filesystem.writeFile({ path: filename, data, directory: "CACHE" });
+    await c.Plugins.Share.share({ title: filename, files: [uri], dialogTitle: filename });
+    return;
+  }
+  doc.save(filename);
+}
+
 export async function exportExcel(filename: string, sheets: Record<string, Record<string, unknown>[]>) {
   const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();

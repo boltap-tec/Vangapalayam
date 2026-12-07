@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Download, Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
+import { Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { ExportButtons } from "@/components/ExportButtons";
 import { CallButton } from "@/components/CallButton";
 import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
-import { exportExcel, loadPayments, type Book } from "@/lib/data";
+import { exportFile, type ExportKind, loadPayments, type Book } from "@/lib/data";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
@@ -82,8 +83,8 @@ function Receipts() {
     [t("all"), "", ""],
   ];
 
-  function doExport() {
-    exportExcel(`${book === "old" ? "old-tax-" : ""}receipts-${from || "all"}-${to || "all"}.xlsx`, {
+  function doExport(kind: ExportKind) {
+    return exportFile(kind, `${book === "old" ? "old-tax-" : ""}receipts-${from || "all"}-${to || "all"}`, {
       Receipts: list.map((r) => ({
         Receipt_No: r.receipt_no,
         Date: fmtDate(r.paid_on),
@@ -102,7 +103,7 @@ function Receipts() {
         { Mode: "UPI", Amount: sums.UPI },
         { Mode: "Total", Amount: sums.total },
       ],
-    });
+    }, `${book === "old" ? t("oldReceipts") : t("newReceipts")} · ${from || "…"} – ${to || "…"}`);
   }
 
   return (
@@ -111,9 +112,7 @@ function Receipts() {
         title={book === "old" ? t("oldReceipts") : t("newReceipts")}
         subtitle={rows ? `${list.length}` : t("loading")}
         actions={
-          <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
-            <Download size={16} /> {t("exportExcel")}
-          </button>
+          <ExportButtons onExport={doExport} />
         }
       />
 

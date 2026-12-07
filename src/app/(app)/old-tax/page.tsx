@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Download, History, IndianRupee, Pencil, Search } from "lucide-react";
+import { History, IndianRupee, Pencil, Search } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { ExportButtons } from "@/components/ExportButtons";
 import { Avatar } from "@/components/Avatar";
 import { CallButton } from "@/components/CallButton";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { CountUp, Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
-import { exportExcel, loadMembers, loadPayments } from "@/lib/data";
+import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 import { canCollect, isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
@@ -70,8 +71,8 @@ export default function OldTaxPage() {
       .filter((r) => !s || r.member_name.toLowerCase().includes(s) || r.ref_number.toLowerCase().includes(s) || String(r.receipt_no).includes(s));
   }, [receipts, kulam, q]);
 
-  function doExport() {
-    exportExcel(`old-tax-register.xlsx`, {
+  function doExport(kind: ExportKind) {
+    return exportFile(kind, `old-tax-register`, {
       Old_Tax_Ledger: list.map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,
@@ -93,7 +94,7 @@ export default function OldTaxPage() {
         Remarks: r.remarks,
         Collected_By: r.collector_name,
       })),
-    });
+    }, t("oldTaxBook"));
   }
 
   const p = pct(totals.paid, totals.old);
@@ -110,9 +111,7 @@ export default function OldTaxPage() {
                 <IndianRupee size={16} /> {t("oldBook")}
               </Link>
             )}
-            <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
-              <Download size={16} /> {t("exportExcel")}
-            </button>
+            <ExportButtons onExport={doExport} />
           </>
         }
       />

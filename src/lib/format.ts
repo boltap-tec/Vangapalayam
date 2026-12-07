@@ -33,3 +33,6 @@ export function initials(name?: string | null) {
   const parts = name.replace(/[.\-]/g, " ").trim().split(/\s+/);
   return (parts[0]?.[0] || "?") + (parts[1]?.[0] || "");
 }
+
+/** yyyy-mm-dd for file names */
+export const todayStamp = () => todayISO();

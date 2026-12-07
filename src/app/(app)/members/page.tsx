@@ -4,14 +4,15 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, Download, UserPlus, CheckCircle2 } from "lucide-react";
+import { Search, UserPlus, CheckCircle2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { ExportButtons } from "@/components/ExportButtons";
 import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
-import { exportExcel, loadDirectory, loadMembers } from "@/lib/data";
+import { exportFile, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
-import { rupees } from "@/lib/format";
+import { rupees, todayStamp } from "@/lib/format";
 import { normalizePhone } from "@/lib/auth-utils";
 import { isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
 
@@ -102,8 +103,8 @@ function Members() {
 
   const visibleKulams = kulams.filter((k) => members?.some((m) => m.kulam_id === k.id));
 
-  function doExport() {
-    exportExcel(`members-${Date.now()}.xlsx`, {
+  function doExport(kind: ExportKind) {
+    return exportFile(kind, `members-${todayStamp()}`, {
       Members: list.map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,
@@ -117,7 +118,7 @@ function Members() {
         Old_Paid: Number(m.old_paid),
         Old_Pending: Number(m.old_pending),
       })),
-    });
+    }, t("members"));
   }
 
   return (
@@ -128,9 +129,7 @@ function Members() {
         actions={
           <>
             {staff && (
-              <button onClick={doExport} className="btn btn-ghost !py-2 text-sm">
-                <Download size={16} /> Excel
-              </button>
+              <ExportButtons onExport={doExport} />
             )}
             {(profile?.role === "super" || profile?.role === "admin") && (
               <button onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">

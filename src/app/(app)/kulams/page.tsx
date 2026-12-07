@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Download, Users, FileSpreadsheet } from "lucide-react";
+import { Users } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { ExportButtons } from "@/components/ExportButtons";
 import { Bar, CountUp, ListSkeleton, PageHeader, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { exportExcel, loadMembers } from "@/lib/data";
+import { exportFile, type ExportKind, loadMembers } from "@/lib/data";
 import { pct, rupees } from "@/lib/format";
 import type { KulamSummary } from "@/lib/types";
 
@@ -32,7 +33,7 @@ export default function KulamsPage() {
     { members: 0, new_tax: 0, new_paid: 0, new_pending: 0, old_tax: 0, old_paid: 0, old_pending: 0 }
   );
 
-  function exportSummary() {
+  function exportSummary(kind: ExportKind) {
     const map = (name: string, k: typeof total) => ({
       Kulam: name,
       Members: k.members,
@@ -44,7 +45,7 @@ export default function KulamsPage() {
       Old_Paid: k.old_paid,
       Old_Pending: k.old_pending,
     });
-    exportExcel(`kulam-summary.xlsx`, {
+    return exportFile(kind, `kulam-summary`, {
       Summary: [
         map("Total", total),
         ...(rows || []).map((k) =>
@@ -59,12 +60,12 @@ export default function KulamsPage() {
           })
         ),
       ],
-    });
+    }, t("kulams"));
   }
 
-  async function exportPending(k?: KulamSummary) {
+  async function exportPending(kind: ExportKind, k?: KulamSummary) {
     const ms = (await loadMembers()).filter((m) => m.active && (Number(m.new_pending) > 0 || Number(m.old_pending) > 0) && (!k || m.kulam_id === k.id));
-    exportExcel(`pending-${k ? k.code : "all"}.xlsx`, {
+    return exportFile(kind, `pending-${k ? k.code : "all"}`, {
       Pending: ms.map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,
@@ -78,7 +79,7 @@ export default function KulamsPage() {
         Old_Paid: Number(m.old_paid),
         Old_Pending: Number(m.old_pending),
       })),
-    });
+    }, `${t("pending")} · ${k ? k.name : t("allKulams")}`);
   }
 
   return (
@@ -87,12 +88,8 @@ export default function KulamsPage() {
         title={t("kulams")}
         actions={
           <>
-            <button onClick={() => exportPending()} className="btn btn-ghost !py-2 text-sm">
-              <FileSpreadsheet size={16} /> {t("pending")} Excel
-            </button>
-            <button onClick={exportSummary} className="btn btn-primary !py-2 text-sm">
-              <Download size={16} /> {t("exportExcel")}
-            </button>
+            <ExportButtons label={t("pending")} onExport={(kind) => exportPending(kind)} />
+            <ExportButtons label={t("kulams")} onExport={exportSummary} />
           </>
         }
       />
@@ -153,9 +150,7 @@ export default function KulamsPage() {
                   )}
                   <div className="relative mt-4 flex gap-2">
                     <Link href={`/members?kulam=${k.id}`} className="btn btn-ghost flex-1 !py-2 text-sm">{t("members")}</Link>
-                    <button onClick={() => exportPending(k)} className="btn btn-ghost !py-2 text-sm" aria-label="export pending">
-                      <FileSpreadsheet size={16} />
-                    </button>
+                    <ExportButtons compact label={`${k.name} ${t("pending")}`} onExport={(kind) => exportPending(kind, k)} />
                   </div>
                 </motion.div>
               );

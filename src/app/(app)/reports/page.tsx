@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Download, TrendingUp, Hourglass, History, UserX, BadgeIndianRupee, Users2 } from "lucide-react";
+import { TrendingUp, Hourglass, History, UserX, BadgeIndianRupee, Users2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { ExportButtons } from "@/components/ExportButtons";
 import { CallButton } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
 import { SegmentBar, STATUS_COLORS } from "@/components/charts";
-import { exportExcel, loadMembers, loadPayments } from "@/lib/data";
+import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
 import { isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
@@ -133,16 +134,16 @@ export default function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, payments, from, to, kulamId, lang]);
 
-  function doExport() {
+  function doExport(kind: ExportKind) {
     if (!r) return;
-    exportExcel(`report-${from || "all"}-${to || "all"}.xlsx`, {
+    return exportFile(kind, `report-${from || "all"}-${to || "all"}`, {
       Monthly: r.monthly.map((m) => ({ Month: m.key, Cash: m.parts.Cash || 0, Account: m.parts.Account || 0, UPI: m.parts.UPI || 0, Total: MODES.reduce((a, k) => a + (m.parts[k] || 0), 0) })),
       Kulam_Ranking: r.kulamRank.map((k) => ({ Kulam: k.name, Members: k.n, Total_Tax: k.tax, Paid: k.paid, Pending: k.pending, "Collection %": k.p })),
       Old_Tax_Due: r.oldDue.map((x) => ({ Ref: x.m.ref_number, Name: x.m.name, Kulam: x.m.kulam_name, Mobile: x.m.phone, Old_Tax: x.old, Old_Paid: x.cleared, Old_Pending: x.due })),
       Top_Pending: r.topPending.map((m) => ({ Ref: m.ref_number, Name: m.name, Kulam: m.kulam_name, Mobile: m.phone, New_Pending: Number(m.new_pending), Last_Paid: m.last_paid_on })),
       No_Payment_6_Months: r.dormant.map((m) => ({ Ref: m.ref_number, Name: m.name, Kulam: m.kulam_name, Mobile: m.phone, New_Pending: Number(m.new_pending), Last_Paid: m.last_paid_on || "Never" })),
       Collectors: r.collectors.map(([name, c]) => ({ Collector: name, Receipts: c.n, Amount: c.amt })),
-    });
+    }, `${t("reports")} · ${from || "…"} – ${to || "…"}`);
   }
 
   const presets: [string, string, string][] = [
@@ -157,9 +158,7 @@ export default function ReportsPage() {
         title={t("reports")}
         subtitle={L("வசூல், பழைய வரி, நிலுவை பகுப்பாய்வு", "Collection, old tax & pending analysis")}
         actions={
-          <button onClick={doExport} className="btn btn-primary !py-2 text-sm" disabled={!r}>
-            <Download size={16} /> {t("exportExcel")}
-          </button>
+          <ExportButtons onExport={doExport} />
         }
       />
 
