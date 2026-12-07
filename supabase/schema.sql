@@ -364,3 +364,14 @@ create policy photos_update on storage.objects for update to authenticated
       or (storage.foldername(name))[1] = 'users' and (storage.foldername(name))[2] = auth.uid()::text
       or (storage.foldername(name))[1] = 'members' and exists (
            select 1 from members m where m.id::text = (storage.foldername(name))[2] and m.phone = my_phone())));
+
+-- ---------- Table permissions ---------------------------------------
+-- Newer Supabase projects do not grant table access automatically.
+-- Logged-in users get access (RLS above still decides which rows);
+-- logged-out visitors (anon) get nothing.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+grant execute on all functions in schema public to authenticated, service_role;
+revoke all on all tables in schema public from anon;
