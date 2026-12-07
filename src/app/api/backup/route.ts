@@ -43,8 +43,9 @@ export async function GET(req: Request) {
     return Response.json({ error: (e as Error).message }, { status: 500 });
   }
 
-  const secret = process.env.BACKUP_SECRET || "";
-  const key = req.headers.get("x-backup-key") || "";
+  // Trim: a key pasted into Vercel often picks up a stray space or line break
+  const secret = (process.env.BACKUP_SECRET || "").trim().replace(/^["']|["']$/g, "");
+  const key = (req.headers.get("x-backup-key") || "").trim();
   let allowed = secret.length >= 24 && key !== "" && sameSecret(key, secret);
 
   if (!allowed) {
