@@ -67,12 +67,14 @@ function Dashboard() {
 
   const totals = (kulams || []).reduce(
     (a, k) => ({
+      old: a.old + Number(k.old_tax),
+      new_: a.new_ + Number(k.new_tax),
       tax: a.tax + Number(k.old_tax) + Number(k.new_tax),
       paid: a.paid + Number(k.paid_tax),
       pending: a.pending + Number(k.pending_tax),
       members: a.members + Number(k.members),
     }),
-    { tax: 0, paid: 0, pending: 0, members: 0 }
+    { old: 0, new_: 0, tax: 0, paid: 0, pending: 0, members: 0 }
   );
   const p = pct(totals.paid, totals.tax);
 
@@ -95,6 +97,8 @@ function Dashboard() {
         <div className="relative flex flex-col items-center gap-6 sm:flex-row">
           <ProgressRing value={p} size={140} label={t("collected")} />
           <div className="grid flex-1 grid-cols-2 gap-3 self-stretch">
+            <HeroStat label={t("oldTax")} value={totals.old} />
+            <HeroStat label={t("newTax")} value={totals.new_} />
             <HeroStat label={t("totalTax")} value={totals.tax} />
             <HeroStat label={t("paid")} value={totals.paid} />
             <HeroStat label={t("pending")} value={totals.pending} gold />

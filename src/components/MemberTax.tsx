@@ -101,7 +101,11 @@ export function MemberHero({
           {m.phone && <p className="mt-1 text-sm text-white/70">📞 {m.phone}</p>}
         </div>
       </div>
-      <div className="relative mt-6 grid grid-cols-3 gap-2 text-center">
+      <div className="relative mt-6 grid grid-cols-2 gap-2 text-center">
+        <Stat label={t("oldTax")} value={Number(m.old_tax)} />
+        <Stat label={t("newTax")} value={Number(m.new_tax)} />
+      </div>
+      <div className="relative mt-2 grid grid-cols-3 gap-2 text-center">
         <Stat label={t("totalTax")} value={total} />
         <Stat label={t("paid")} value={Number(m.paid_tax)} />
         <Stat label={t("pending")} value={Number(m.pending_tax)} highlight />

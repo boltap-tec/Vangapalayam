@@ -135,7 +135,14 @@ function Members() {
                   <div className="truncate text-xs text-amber-900/55">
                     {m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""}
                   </div>
-                  <div className="truncate text-[11px] text-amber-900/45">{m.kulam_name}</div>
+                  <div className="truncate text-[11px] text-amber-900/45">
+                    {m.kulam_name}
+                    {Number(m.old_tax) > 0 && (
+                      <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+                        {t("oldTax")} {rupees(m.old_tax)}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 {Number(m.pending_tax) > 0 ? (
                   <div className="text-right">

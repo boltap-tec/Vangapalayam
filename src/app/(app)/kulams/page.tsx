@@ -109,7 +109,17 @@ export default function KulamsPage() {
                     <div className={`font-display text-2xl font-extrabold ${p >= 75 ? "text-emerald-600" : p >= 50 ? "text-saffron-600" : "text-red-600"}`}>{p}%</div>
                   </div>
                   <Bar value={p} className="relative mt-3" />
-                  <div className="relative mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="relative mt-3 grid grid-cols-2 gap-2 text-center text-xs">
+                    <div className="rounded-xl bg-white p-2 ring-1 ring-amber-100">
+                      <div className="text-amber-900/60">{t("oldTax")}</div>
+                      <div className="font-bold text-maroon-900">{rupees(k.old_tax)}</div>
+                    </div>
+                    <div className="rounded-xl bg-white p-2 ring-1 ring-amber-100">
+                      <div className="text-amber-900/60">{t("newTax")}</div>
+                      <div className="font-bold text-maroon-900">{rupees(k.new_tax)}</div>
+                    </div>
+                  </div>
+                  <div className="relative mt-2 grid grid-cols-3 gap-2 text-center text-xs">
                     <div className="rounded-xl bg-amber-50 p-2">
                       <div className="text-amber-900/60">{t("totalTax")}</div>
                       <div className="font-bold text-maroon-900">{rupees(tax)}</div>
