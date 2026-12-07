@@ -16,6 +16,7 @@ import {
   Menu,
   Languages,
   Plus,
+  BarChart3,
 } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "./Providers";
@@ -44,6 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/collect", key: "collect", icon: IndianRupee, show: canCollect(role) },
     { href: "/receipts", key: "receipts", icon: ReceiptText, show: staff },
     { href: "/kulams", key: "kulams", icon: Landmark, show: staff },
+    { href: "/reports", key: "reports", icon: BarChart3, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || role === "viewer" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
     { href: "/me", key: "myProfile", icon: UserCircle2, show: true },
