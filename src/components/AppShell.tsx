@@ -19,8 +19,9 @@ import {
   BarChart3,
   Megaphone,
   History,
+  ScrollText,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useApp } from "./Providers";
 import { Avatar } from "./Avatar";
 import { canCollect, isStaff, ROLE_LABEL } from "@/lib/types";
@@ -39,6 +40,12 @@ interface NavItem {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, t, lang, setLang, signOut, loading, session } = useApp();
   const pathname = usePathname();
+  useEffect(() => {
+    // Every in-app page change after the first one means "back" has somewhere to go.
+    const first = !sessionStorage.getItem("nav-seen");
+    sessionStorage.setItem("nav-seen", "1");
+    if (!first) sessionStorage.setItem("nav-depth", String(Number(sessionStorage.getItem("nav-depth") || 0) + 1));
+  }, [pathname]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const role = profile?.role ?? "member";
@@ -54,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || role === "viewer" },
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" || role === "admin" },
+    { href: "/history", key: "history", icon: ScrollText, show: role === "super" || role === "admin" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
     { href: "/me", key: "myProfile", icon: UserCircle2, show: true },
   ];

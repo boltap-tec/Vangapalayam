@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Search, Download, UserPlus, CheckCircle2 } from "lucide-react";
@@ -27,6 +27,7 @@ export default function MembersPage() {
 }
 
 const PAGE = 40;
+type Status = "all" | "pending" | "paid" | "old";
 
 function Members() {
   const { t, profile } = useApp();
@@ -34,13 +35,43 @@ function Members() {
   const staff = isStaff(profile?.role);
   const [members, setMembers] = useState<Row[] | null>(null);
   const [kulams, setKulams] = useState<Kulam[]>([]);
-  const [q, setQ] = useState("");
-  const [kulam, setKulam] = useState<number | null>(sp.get("kulam") ? Number(sp.get("kulam")) : null);
-  const [status, setStatus] = useState<"all" | "pending" | "paid" | "old">("all");
-  const [limit, setLimit] = useState(PAGE);
+  // Remember filters and scroll so coming back from a profile lands where you were
+  const saved = useMemo(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("members-view") || "{}") as Partial<{ q: string; kulam: number | null; status: Status; limit: number; y: number }>;
+    } catch {
+      return {};
+    }
+  }, []);
+  const [q, setQ] = useState(saved.q ?? "");
+  const [kulam, setKulam] = useState<number | null>(sp.get("kulam") ? Number(sp.get("kulam")) : saved.kulam ?? null);
+  const [status, setStatus] = useState<Status>(saved.status ?? "all");
+  const [limit, setLimit] = useState(saved.limit ?? PAGE);
   const [adding, setAdding] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const reload = () => (staff ? loadMembers() : loadDirectory()).then((r) => setMembers(r as Row[]));
+  useEffect(() => {
+    sessionStorage.setItem("members-view", JSON.stringify({ q, kulam, status, limit, y: saved.y ?? 0 }));
+  }, [q, kulam, status, limit, saved.y]);
+  const rememberScroll = () => sessionStorage.setItem("members-view", JSON.stringify({ q, kulam, status, limit, y: window.scrollY }));
+  const restored = useRef(false);
+  useEffect(() => {
+    if (members && !restored.current) {
+      restored.current = true;
+      if (saved.y) requestAnimationFrame(() => window.scrollTo(0, saved.y!));
+    }
+  }, [members, saved.y]);
+
+  const reload = () =>
+    (staff ? loadMembers() : loadDirectory())
+      .then((r) => {
+        setFailed(false);
+        setMembers(r as Row[]);
+      })
+      .catch(() => {
+        setFailed(true);
+        setMembers([]);
+      });
   useEffect(() => {
     if (!profile) return;
     reload();
@@ -138,12 +169,12 @@ function Members() {
       {!members ? (
         <ListSkeleton />
       ) : list.length === 0 ? (
-        <Empty text={t("noResults")} />
+        <Empty text={failed ? t("loadFailed") : t("noResults")} />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.slice(0, limit).map((m, i) => (
             <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }} className="card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-lg">
-              <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+              <Link href={`/members/${m.id}`} onClick={rememberScroll} className="flex min-w-0 flex-1 items-center gap-3">
                 <Avatar name={m.name} path={m.photo_path} size={54} />
                 <div className="min-w-0 flex-1">
                   <div className="line-clamp-2 font-bold leading-snug text-maroon-900">{m.name}</div>

@@ -580,3 +580,61 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function village_progress() from anon, public;
 grant execute on function village_progress() to authenticated;
+
+-- ---------- Permanent change history --------------------------------
+-- Every edit and delete (receipts, old-tax receipts, members/tax, logins,
+-- donations, notices) stays in audit_log forever. Nobody - not even the
+-- super admin - can edit or remove these rows.
+create or replace function audit_log_readonly() returns trigger
+language plpgsql as $$
+begin
+  raise exception 'Change history is permanent and cannot be edited or deleted';
+end $$;
+drop trigger if exists audit_log_lock on audit_log;
+create trigger audit_log_lock before update or delete on audit_log
+  for each row execute function audit_log_readonly();
+drop trigger if exists audit_log_lock_truncate on audit_log;
+create trigger audit_log_lock_truncate before truncate on audit_log
+  for each statement execute function audit_log_readonly();
+revoke insert, update, delete, truncate on audit_log from anon, authenticated;
+
+-- logins/profiles: record additions and removals too
+drop trigger if exists audit_profiles on profiles;
+create trigger audit_profiles after insert or update or delete on profiles
+  for each row execute function audit_trigger();
+
+-- super and admin can read the history
+drop policy if exists audit_read on audit_log;
+create policy audit_read on audit_log for select to authenticated
+  using (my_role() in ('super','admin'));
+
+create or replace view audit_details with (security_invoker = true) as
+select a.*, coalesce(p.display_name, p.phone) as done_by_name
+from audit_log a
+left join profiles p on p.user_id = a.done_by;
+grant select on audit_details to authenticated;
+
+-- Super admin can bring back a deleted receipt / member / donation
+create or replace function restore_deleted(audit_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare a audit_log;
+begin
+  if my_role() is distinct from 'super' then
+    raise exception 'Only the super admin can restore';
+  end if;
+  select * into a from audit_log where id = audit_id and action = 'DELETE';
+  if not found then raise exception 'Nothing to restore'; end if;
+  if a.table_name = 'payments' then
+    insert into payments select * from jsonb_populate_record(null::payments, a.old_data);
+  elsif a.table_name = 'old_payments' then
+    insert into old_payments select * from jsonb_populate_record(null::old_payments, a.old_data);
+  elsif a.table_name = 'donations' then
+    insert into donations select * from jsonb_populate_record(null::donations, a.old_data);
+  elsif a.table_name = 'members' then
+    insert into members select * from jsonb_populate_record(null::members, a.old_data);
+  else
+    raise exception 'This record cannot be restored';
+  end if;
+end $$;
+revoke all on function restore_deleted(bigint) from anon, public;
+grant execute on function restore_deleted(bigint) to authenticated;

@@ -220,18 +220,7 @@ export default function ReportsPage() {
             {r.ps.length ? <StackedBars data={r.monthly} keys={MODES} /> : <p className="py-10 text-center text-amber-900/50">{t("noResults")}</p>}
           </Section>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Payment status */}
-            <Section icon={<Users2 size={20} />} title={L("புதிய வரி செலுத்திய நிலை", "New tax payment status")}>
-              <SegmentBar
-                segments={[
-                  { label: L("முழுவதும்", "Fully paid"), value: r.full.length, color: STATUS_COLORS.good, icon: "✅" },
-                  { label: L("பகுதி", "Part paid"), value: r.partial.length, color: STATUS_COLORS.warning, icon: "⏳" },
-                  { label: L("செலுத்தவில்லை", "Not paid"), value: r.none.length, color: STATUS_COLORS.critical, icon: "⛔" },
-                ]}
-              />
-            </Section>
-
+          <div className="grid gap-6">
             {/* Old tax */}
             <Section icon={<History size={20} />} title={L("பழைய வரி நிலை (தனி கணக்கு)", "Old tax status (separate ledger)")}>
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -281,6 +270,51 @@ export default function ReportsPage() {
             </Section>
           </div>
 
+          {/* Payment status — who has not paid (left) and who has fully paid (right) */}
+          <Section icon={<Users2 size={20} />} title={L("புதிய வரி செலுத்திய நிலை", "New tax payment status")}>
+            <SegmentBar
+              segments={[
+                { label: L("முழுவதும்", "Fully paid"), value: r.full.length, color: STATUS_COLORS.good, icon: "✅" },
+                { label: L("பகுதி", "Part paid"), value: r.partial.length, color: STATUS_COLORS.warning, icon: "⏳" },
+                { label: L("செலுத்தவில்லை", "Not paid"), value: r.none.length, color: STATUS_COLORS.critical, icon: "⛔" },
+              ]}
+            />
+            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+              <div className="rounded-2xl bg-red-50/50 p-3 ring-1 ring-red-100">
+                <h3 className="flex items-center gap-2 font-display font-bold text-red-700">
+                  ⛔ {L("செலுத்த வேண்டியவர்கள்", "Yet to pay")}
+                  <span className="ml-auto rounded-full bg-red-100 px-2.5 py-0.5 text-sm">{r.none.length + r.partial.length}</span>
+                </h3>
+                <div className="max-h-[520px] overflow-y-auto pr-1">
+                  <PeopleList
+                    rows={[...r.none, ...r.partial]
+                      .sort((a, b) => Number(b.new_pending) - Number(a.new_pending))
+                      .map((m) => ({
+                        m,
+                        right: rupees(m.new_pending),
+                        sub: Number(m.new_paid) > 0 ? `⏳ ${L("பகுதி", "Part")} ${rupees(m.new_paid)}` : `⛔ ${L("செலுத்தவில்லை", "Not paid")}`,
+                      }))}
+                  />
+                </div>
+              </div>
+              <div className="rounded-2xl bg-emerald-50/50 p-3 ring-1 ring-emerald-100">
+                <h3 className="flex items-center gap-2 font-display font-bold text-emerald-700">
+                  ✅ {L("முழுவதும் செலுத்தியவர்கள்", "Fully paid")}
+                  <span className="ml-auto rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm">{r.full.length}</span>
+                </h3>
+                <div className="max-h-[520px] overflow-y-auto pr-1">
+                  <PeopleList
+                    tone="text-emerald-700"
+                    rows={r.full
+                      .slice()
+                      .sort((a, b) => (b.last_paid_on || "").localeCompare(a.last_paid_on || ""))
+                      .map((m) => ({ m, right: rupees(m.new_paid), sub: m.last_paid_on ? `${L("கடைசி", "Last")}: ${fmtDate(m.last_paid_on)}` : undefined }))}
+                  />
+                </div>
+              </div>
+            </div>
+          </Section>
+
           {/* Collectors */}
           <Section icon={<BadgeIndianRupee size={20} />} title={L("வசூலாளர் வாரியாக", "By collector")}>
             {r.collectors.length ? (
@@ -326,7 +360,7 @@ function MiniNum({ label, value, tone = "text-maroon-900" }: { label: string; va
   );
 }
 
-function PeopleList({ rows, more = 0 }: { rows: { m: MemberSummary; right: string; sub?: string }[]; more?: number }) {
+function PeopleList({ rows, more = 0, tone = "text-red-600" }: { rows: { m: MemberSummary; right: string; sub?: string }[]; more?: number; tone?: string }) {
   if (!rows.length) return <p className="py-6 text-center text-amber-900/50">🪔 —</p>;
   return (
     <ul className="mt-3 divide-y divide-amber-100">
@@ -338,7 +372,7 @@ function PeopleList({ rows, more = 0 }: { rows: { m: MemberSummary; right: strin
               <div className="truncate text-sm font-semibold text-maroon-900">{m.name}</div>
               <div className="truncate text-[11px] text-amber-900/55">{m.ref_number} · {m.kulam_name}{sub ? ` · ${sub}` : ""}</div>
             </div>
-            <span className="font-display font-extrabold text-red-600">{right}</span>
+            <span className={`font-display font-extrabold ${tone}`}>{right}</span>
           </Link>
           <CallButton phone={m.phone} name={m.name} size={34} />
         </li>

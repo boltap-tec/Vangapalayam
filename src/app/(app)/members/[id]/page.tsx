@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, IndianRupee, MessageCircle, Pencil, Phone, Trash2 } from "lucide-react";
+import { IndianRupee, MessageCircle, Pencil, Phone, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Avatar } from "@/components/Avatar";
 import { useApp } from "@/components/Providers";
@@ -15,6 +15,7 @@ import { normalizePhone } from "@/lib/auth-utils";
 
 import { canCollect, type DirectoryMember, type MemberSummary, type PaymentDetail } from "@/lib/types";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
+import { BackLink } from "@/components/BackLink";
 
 export default function MemberPage() {
   const { id } = useParams<{ id: string }>();
@@ -55,9 +56,7 @@ export default function MemberPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex items-center justify-between">
-        <Link href="/members" className="flex items-center gap-1 font-semibold text-maroon-700">
-          <ArrowLeft size={18} /> {t("members")}
-        </Link>
+        <BackLink href="/members" label={t("back")} />
         {(role === "super" || role === "admin") && (
           <button onClick={() => setEditing(true)} className="btn btn-ghost !py-2 text-sm">
             <Pencil size={16} /> {t("edit")}
@@ -179,9 +178,7 @@ function ContactCard({ d }: { d: DirectoryMember }) {
   const { t } = useApp();
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <Link href="/members" className="flex items-center gap-1 font-semibold text-maroon-700">
-        <ArrowLeft size={18} /> {t("members")}
-      </Link>
+      <BackLink href="/members" label={t("back")} />
       <div className="temple-gradient relative overflow-hidden rounded-3xl p-8 text-center text-white shadow-xl">
         <div
           className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-20"

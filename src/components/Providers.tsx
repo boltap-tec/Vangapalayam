@@ -56,7 +56,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
       return;
     }
     const { data } = await supabase().from("profiles").select("*").eq("user_id", uid).maybeSingle();
-    setProfile((data as Profile) ?? null);
+    const p = (data as Profile) ?? null;
+    if (p && !p.photo_path) {
+      // Login photo = the photo on the person's own member record
+      const { data: m } = await supabase()
+        .from("members")
+        .select("photo_path")
+        .eq("phone", p.phone)
+        .not("photo_path", "is", null)
+        .order("ref_number")
+        .limit(1)
+        .maybeSingle();
+      if (m?.photo_path) p.photo_path = m.photo_path;
+    }
+    setProfile(p);
   }, []);
 
   useEffect(() => {
