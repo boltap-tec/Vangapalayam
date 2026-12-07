@@ -24,7 +24,7 @@ import {
 import { useState, useEffect } from "react";
 import { useApp } from "./Providers";
 import { Avatar } from "./Avatar";
-import { canCollect, isStaff, ROLE_LABEL } from "@/lib/types";
+import { canCollect, isStaff, ROLE_LABEL, scopedKulams } from "@/lib/types";
 import type { DictKey } from "@/lib/i18n";
 import { PasswordPrompt } from "./PasswordPrompt";
 import { Ticker } from "./Ticker";
@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/kulams", key: "kulams", icon: Landmark, show: staff },
     { href: "/reports", key: "reports", icon: BarChart3, show: staff },
     { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
-    { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || role === "viewer" },
+    { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || (role === "viewer" && !scopedKulams(profile)) },
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
     { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },

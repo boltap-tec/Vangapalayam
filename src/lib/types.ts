@@ -105,3 +105,8 @@ export const ROLE_LABEL: Record<Role, { ta: string; en: string; color: string }>
 
 export const canCollect = (r?: Role) => r === "super" || r === "admin" || r === "collector";
 export const isStaff = (r?: Role) => r === "super" || r === "admin" || r === "collector" || r === "viewer";
+
+/** Kulam ids a user is limited to, or null when they see the whole village.
+ *  Collectors are always limited; a viewer is limited only when kulams are set. */
+export const scopedKulams = (p?: { role: Role; kulam_ids?: number[] | null } | null): number[] | null =>
+  !p ? null : p.role === "collector" || (p.role === "viewer" && (p.kulam_ids?.length ?? 0) > 0) ? p.kulam_ids || [] : null;

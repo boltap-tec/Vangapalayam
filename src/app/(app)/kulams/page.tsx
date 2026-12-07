@@ -10,15 +10,17 @@ import { Bar, CountUp, ListSkeleton, PageHeader, fadeUp, stagger } from "@/compo
 import { supabase } from "@/lib/supabase";
 import { exportFile, type ExportKind, loadMembers } from "@/lib/data";
 import { pct, rupees } from "@/lib/format";
-import type { KulamSummary } from "@/lib/types";
+import { scopedKulams, type KulamSummary } from "@/lib/types";
 
 export default function KulamsPage() {
-  const { t } = useApp();
+  const { t, profile } = useApp();
   const [rows, setRows] = useState<KulamSummary[] | null>(null);
+  const scope = scopedKulams(profile);
 
   useEffect(() => {
-    supabase().from("kulam_summary").select("*").order("sort_order").then(({ data }) => setRows((data || []) as KulamSummary[]));
-  }, []);
+    supabase().from("kulam_summary").select("*").order("sort_order").then(({ data }) => setRows(((data || []) as KulamSummary[]).filter((k) => !scope || scope.includes(k.id))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope?.join(",")]);
 
   const total = (rows || []).reduce(
     (a, k) => ({

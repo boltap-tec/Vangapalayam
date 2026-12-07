@@ -9,7 +9,7 @@ create extension if not exists pgcrypto;
 -- super     : everything (delete/edit receipts, change tax, manage users)
 -- admin     : collect for the whole village, view everything
 -- collector : collect only for assigned kulams, view those kulams
--- viewer    : read-only view of everything (committee members)
+-- viewer    : read-only; no kulams = whole village, kulams set = only those
 -- member    : sees only their own profile and payments
 do $$ begin
   create type app_role as enum ('super','admin','collector','viewer','member');
@@ -122,7 +122,9 @@ language sql stable as $$ select my_role() in ('super','admin','viewer','collect
 
 create or replace function can_see_kulam(k int) returns boolean
 language sql stable as $$
-  select my_role() in ('super','admin','viewer')
+  select my_role() in ('super','admin')
+      -- viewer with no kulams = whole village; with kulams = only those
+      or (my_role() = 'viewer' and (cardinality(my_kulams()) = 0 or k = any(my_kulams())))
       or (my_role() = 'collector' and k = any(my_kulams()))
 $$;
 
@@ -292,7 +294,7 @@ create policy payments_delete on payments for delete to authenticated
 -- donations
 drop policy if exists donations_read on donations;
 create policy donations_read on donations for select to authenticated
-  using (my_role() in ('super','admin','viewer') or phone = my_phone());
+  using (my_role() in ('super','admin') or (my_role() = 'viewer' and cardinality(my_kulams()) = 0) or phone = my_phone());
 drop policy if exists donations_insert on donations;
 create policy donations_insert on donations for insert to authenticated
   with check (my_role() in ('super','admin') and collected_by = auth.uid());

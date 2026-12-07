@@ -115,6 +115,11 @@ export default function UsersPage() {
                     {u.role === "collector" && (
                       <div className="mt-1 truncate text-[11px] text-amber-900/50">{u.kulam_ids.map(kName).join(", ")}</div>
                     )}
+                    {u.role === "viewer" && (
+                      <div className="mt-1 truncate text-[11px] text-amber-900/50">
+                        {u.kulam_ids.length ? u.kulam_ids.map(kName).join(", ") : lang === "ta" ? "அனைத்து குலங்களும்" : "All kulams"}
+                      </div>
+                    )}
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ROLE_LABEL[u.role].color}`}>{ROLE_LABEL[u.role][lang]}</span>
                   </button>
@@ -138,7 +143,7 @@ function RolePicker({ role, setRole, kulamIds, setKulamIds, kulams }: { role: Ro
     super: lang === "ta" ? "அனைத்தும்: ரசீது நீக்கம், வரி மாற்றம், பயனர் மேலாண்மை" : "Everything: delete receipts, change tax, manage users",
     admin: lang === "ta" ? "முழு கிராமத்திற்கும் வசூல் செய்யலாம்" : "Collect for the whole village",
     collector: lang === "ta" ? "தேர்ந்தெடுத்த குலங்களுக்கு மட்டும் வசூல்" : "Collect only for selected kulams",
-    viewer: lang === "ta" ? "பார்க்க மட்டும்" : "View only",
+    viewer: lang === "ta" ? "பார்க்க மட்டும் — அனைத்து குலங்களும் அல்லது தேர்ந்தெடுத்தவை" : "View only — all kulams or selected kulams",
     member: lang === "ta" ? "தங்கள் வரி விவரம் மட்டும்" : "Only their own tax details",
   };
   return (
@@ -160,7 +165,17 @@ function RolePicker({ role, setRole, kulamIds, setKulamIds, kulams }: { role: Ro
           </button>
         ))}
       </div>
-      {role === "collector" && (
+      {role === "viewer" && (
+        <Segmented
+          value={kulamIds.length ? "some" : "all"}
+          onChange={(v) => setKulamIds(v === "all" ? [] : kulamIds.length ? kulamIds : kulams.slice(0, 1).map((k) => k.id))}
+          options={[
+            { value: "all", label: lang === "ta" ? "அனைத்து குலங்களும்" : "All kulams" },
+            { value: "some", label: lang === "ta" ? "குறிப்பிட்ட குலம்" : "Particular kulam" },
+          ]}
+        />
+      )}
+      {(role === "collector" || (role === "viewer" && kulamIds.length > 0)) && (
         <div>
           <label className="label">{t("kulams")}</label>
           <div className="flex flex-wrap gap-2">
@@ -170,7 +185,7 @@ function RolePicker({ role, setRole, kulamIds, setKulamIds, kulams }: { role: Ro
                 <button
                   type="button"
                   key={k.id}
-                  onClick={() => setKulamIds(on ? kulamIds.filter((x) => x !== k.id) : [...kulamIds, k.id])}
+                  onClick={() => { if (on && role === "viewer" && kulamIds.length === 1) return; setKulamIds(on ? kulamIds.filter((x) => x !== k.id) : [...kulamIds, k.id]); }}
                   className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${on ? "bg-maroon-600 text-white ring-maroon-600" : "bg-white text-maroon-800 ring-amber-200"}`}
                 >
                   {k.name}

@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { makeMatcher } from "@/lib/search";
 import { rupees, todayStamp } from "@/lib/format";
 import { normalizePhone } from "@/lib/auth-utils";
+import { scopedKulams } from "@/lib/types";
 import { isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
 import { ShowMore } from "@/components/ShowMore";
 
@@ -69,7 +70,7 @@ function Members() {
   // the whole village: merge the directory in as contact-only rows.
   const load = async (): Promise<Row[]> => {
     if (!staff) return loadDirectory();
-    if (profile?.role !== "collector") return loadMembers();
+    if (!scopedKulams(profile)) return loadMembers();
     const [own, all] = await Promise.all([loadMembers(), loadDirectory()]);
     const mine = new Set(own.map((m) => m.id));
     return [...own, ...all.filter((d) => !mine.has(d.id))].sort((a, b) =>

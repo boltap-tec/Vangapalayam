@@ -12,7 +12,7 @@ import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/lib/supabase";
 import { fetchAll } from "@/lib/data";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
-import { isStaff, type KulamSummary, type PaymentDetail } from "@/lib/types";
+import { isStaff, scopedKulams, type KulamSummary, type PaymentDetail } from "@/lib/types";
 
 export default function HomePage() {
   const { profile, t } = useApp();
@@ -38,7 +38,8 @@ function Dashboard() {
 
   useEffect(() => {
     const sb = supabase();
-    sb.from("kulam_summary").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as KulamSummary[]));
+    const scope = scopedKulams(profile);
+    sb.from("kulam_summary").select("*").order("sort_order").then(({ data }) => setKulams(((data || []) as KulamSummary[]).filter((k) => !scope || scope.includes(k.id))));
     sb.from("payment_details")
       .select("*")
       .order("created_at", { ascending: false })
