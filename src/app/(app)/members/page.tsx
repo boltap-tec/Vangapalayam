@@ -100,16 +100,19 @@ function Members() {
   const list = useMemo(() => {
     if (!members) return [];
     const match = makeMatcher(q);
+    // Payment filters are staff-only. A filter remembered from a staff session
+    // on the same browser must not hide everyone from a member/viewer.
+    const status_ = staff ? status : "all";
     return members.filter((m) => {
       if (m.active === false) return false;
       if (kulam && m.kulam_id !== kulam) return false;
-      if (status === "partly" && !(Number(m.new_pending) > 0 && Number(m.new_paid) > 0)) return false;
-      if (status === "unpaid" && !(Number(m.new_pending) > 0 && !(Number(m.new_paid) > 0))) return false;
-      if (status === "paid" && !(Number(m.new_pending) <= 0)) return false;
-      if (status === "old" && !(Number(m.old_pending) > 0)) return false;
+      if (status_ === "partly" && !(Number(m.new_pending) > 0 && Number(m.new_paid) > 0)) return false;
+      if (status_ === "unpaid" && !(Number(m.new_pending) > 0 && !(Number(m.new_paid) > 0))) return false;
+      if (status_ === "paid" && !(Number(m.new_pending) <= 0)) return false;
+      if (status_ === "old" && !(Number(m.old_pending) > 0)) return false;
       return match(m.name, m.ref_number, m.ref_name, m.phone);
     });
-  }, [members, q, kulam, status]);
+  }, [members, q, kulam, status, staff]);
 
   const visibleKulams = kulams.filter((k) => members?.some((m) => m.kulam_id === k.id));
 
