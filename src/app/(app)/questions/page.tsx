@@ -224,7 +224,7 @@ export default function QuestionsPage() {
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1 text-xs font-bold">
                         <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-amber-900 ring-1 ring-amber-200">💬 {r.reply_count}</span>
-                        {r.metoo > 0 && <span className="flex items-center gap-1 rounded-full bg-saffron-50 px-2 py-1 text-saffron-800 ring-1 ring-saffron-200">🙋 {r.metoo}</span>}
+                        {r.metoo > 0 && <span className="flex items-center gap-1 rounded-full bg-saffron-50 px-2 py-1 text-maroon-700 ring-1 ring-saffron-200">🙋 {r.metoo}</span>}
                       </div>
                     </Link>
                   </motion.div>

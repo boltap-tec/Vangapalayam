@@ -237,7 +237,7 @@ export default function ContactsPage() {
                         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl ${k[4]}`}>{k[1]}</span>
                         <div className="min-w-0 flex-1">
                           <div className="font-bold leading-tight text-maroon-900">{c.name}</div>
-                          <div className="text-xs font-semibold text-saffron-700">{L(k[2], k[3])}</div>
+                          <div className="text-xs font-semibold text-saffron-600">{L(k[2], k[3])}</div>
                           {c.work && <p className="mt-1 whitespace-pre-line text-sm text-amber-950/80">{c.work}</p>}
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-amber-900/60">
                             <a href={telHref(c.phone)} className="money font-semibold text-maroon-800">📞 {c.phone}</a>
