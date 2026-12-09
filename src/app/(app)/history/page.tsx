@@ -24,7 +24,7 @@ interface AuditRow {
   done_at: string;
 }
 
-type Kind = "all" | "payments" | "old_payments" | "members" | "profiles" | "donations" | "announcements";
+type Kind = "all" | "payments" | "old_payments" | "members" | "profiles" | "donations" | "announcements" | "contacts";
 type Act = "changes" | "UPDATE" | "DELETE" | "INSERT";
 
 const TABLE: Record<string, [string, string, string]> = {
@@ -34,6 +34,7 @@ const TABLE: Record<string, [string, string, string]> = {
   profiles: ["🔑", "பயனர் / பொறுப்பு", "Login / role"],
   donations: ["🙏", "நன்கொடை", "Donation"],
   announcements: ["📢", "அறிவிப்பு", "Notice"],
+  contacts: ["📇", "தொடர்பு", "Contact"],
   kulams: ["🏛️", "குலம்", "Kulam"],
   settings: ["⚙️", "அமைப்பு", "Setting"],
 };
@@ -61,9 +62,15 @@ const FIELD: Record<string, [string, string]> = {
   title: ["தலைப்பு", "Title"],
   body: ["விவரம்", "Details"],
   value: ["மதிப்பு", "Value"],
+  category: ["வகை", "Category"],
+  work: ["வேலை விவரம்", "Work"],
+  area: ["ஊர் / பகுதி", "Area"],
+  pinned: ["பின்", "Pinned"],
+  reports: ["தவறு புகார்", "Wrong-number reports"],
+  added_by_name: ["சேர்த்தவர்", "Added by"],
 };
-const HIDDEN = new Set(["id", "created_at", "updated_at", "legacy_id", "collected_by", "user_id", "created_by"]);
-const RESTORABLE = new Set(["payments", "old_payments", "members", "donations"]);
+const HIDDEN = new Set(["id", "created_at", "updated_at", "legacy_id", "collected_by", "user_id", "created_by", "added_by"]);
+const RESTORABLE = new Set(["payments", "old_payments", "members", "donations", "contacts"]);
 const PAGE = 150;
 
 export default function HistoryPage() {
@@ -157,6 +164,7 @@ export default function HistoryPage() {
     if (r.table_name === "members") return `${d.name || ""} (${d.ref_number || ""})`;
     if (r.table_name === "profiles") return `${d.display_name || ""} · ${d.phone || ""}`;
     if (r.table_name === "donations") return `#${d.receipt_no} · ${d.name || ""}`;
+    if (r.table_name === "contacts") return `📇 ${d.name || ""} · ${d.phone || ""}`;
     return String(d.title || d.name || d.key || r.row_id || "");
   };
 
@@ -176,7 +184,7 @@ export default function HistoryPage() {
     fetchPage(0).then(setRows);
   }
 
-  const kinds: Kind[] = ["all", "payments", "old_payments", "members", "profiles", "donations", "announcements"];
+  const kinds: Kind[] = ["all", "payments", "old_payments", "members", "profiles", "donations", "announcements", "contacts"];
 
   return (
     <>

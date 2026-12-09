@@ -11,6 +11,7 @@ const dict = {
   donations: ["நன்கொடை", "Donations"],
   reports: ["அறிக்கை", "Reports"],
   notices: ["அறிவிப்புகள்", "Notices"],
+  contacts: ["முக்கிய தொடர்புகள்", "Contacts"],
   oldTaxBook: ["பழைய வரி பதிவேடு", "Old Tax Register"],
   oldPending: ["பழைய வரி நிலுவை", "Old tax pending"],
   newPending: ["புதிய வரி நிலுவை", "New tax pending"],

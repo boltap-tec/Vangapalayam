@@ -19,8 +19,7 @@ import {
   BarChart3,
   Megaphone,
   History,
-  ScrollText,
-} from "lucide-react";
+  ScrollText, BookUser } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useApp } from "./Providers";
 import { Avatar } from "./Avatar";
@@ -60,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/reports", key: "reports", icon: BarChart3, show: staff },
     { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || (role === "viewer" && !scopedKulams(profile)) },
+    { href: "/contacts", key: "contacts", icon: BookUser, show: true },
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
     { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
