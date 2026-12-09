@@ -11,7 +11,7 @@ const dict = {
   donations: ["நன்கொடை", "Donations"],
   reports: ["அறிக்கை", "Reports"],
   notices: ["அறிவிப்புகள்", "Notices"],
-  contacts: ["முக்கிய தொடர்புகள்", "Contacts"],
+  contacts: ["முக்கிய தொடர்புகள்", "Useful Numbers"],
   questions: ["கேள்விகள் & பிரச்சனைகள்", "Questions & Problems"],
   questionsShort: ["கேள்வி / குறை", "Questions"],
   oldTaxBook: ["பழைய வரி பதிவேடு", "Old Tax Register"],

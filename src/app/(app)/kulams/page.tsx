@@ -13,7 +13,7 @@ import { pct, rupees } from "@/lib/format";
 import { scopedKulams, type KulamSummary } from "@/lib/types";
 
 export default function KulamsPage() {
-  const { t, profile } = useApp();
+  const { t, lang, profile } = useApp();
   const [rows, setRows] = useState<KulamSummary[] | null>(null);
   const scope = scopedKulams(profile);
 
@@ -65,10 +65,22 @@ export default function KulamsPage() {
     }, t("kulams"));
   }
 
-  async function exportPending(kind: ExportKind, k?: KulamSummary) {
-    const ms = (await loadMembers()).filter((m) => m.active && (Number(m.new_pending) > 0 || Number(m.old_pending) > 0) && (!k || m.kulam_id === k.id));
-    return exportFile(kind, exportName(k?.name, "pending"), {
-      Pending: ms.map((m) => ({
+  const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
+  const listChoices = [
+    { value: "pending", label: `⏳ ${L("நிலுவை உள்ளவர்கள் மட்டும்", "Pending only")}`, hint: L("இன்னும் செலுத்த வேண்டியவர்கள்", "Members who still owe tax") },
+    { value: "all", label: `📋 ${L("முழு பட்டியல்", "Full list")}`, hint: L("அனைவரும், நிலையுடன்", "Everyone, with paid status") },
+  ];
+
+  async function exportList(kind: ExportKind, k?: KulamSummary, which: string = "pending") {
+    const all = which === "all";
+    const status = (m: { new_tax: number | string; new_paid: number | string; new_pending: number | string }) =>
+      Number(m.new_pending) <= 0 ? (Number(m.new_tax) > 0 ? t("fullyPaid") : "—") : Number(m.new_paid) > 0 ? t("partPaid") : t("notPaid");
+    const ms = (await loadMembers())
+      .filter((m) => m.active && (all || Number(m.new_pending) > 0 || Number(m.old_pending) > 0) && (!k || m.kulam_id === k.id))
+      .sort((a, b) => String(a.ref_number).localeCompare(String(b.ref_number), undefined, { numeric: true }));
+    const sheet = all ? "Full list" : "Pending";
+    return exportFile(kind, exportName(k?.name, all ? "full-list" : "pending"), {
+      [sheet]: ms.map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,
         Ref_Name: m.ref_name,
@@ -80,8 +92,9 @@ export default function KulamsPage() {
         Old_Tax: Number(m.old_tax),
         Old_Paid: Number(m.old_paid),
         Old_Pending: Number(m.old_pending),
+        Status: status(m),
       })),
-    }, `${t("pending")} · ${k ? k.name : t("allKulams")}`);
+    }, `${all ? L("முழு பட்டியல்", "Full list") : t("pending")} · ${k ? k.name : t("allKulams")}`);
   }
 
   return (
@@ -90,7 +103,7 @@ export default function KulamsPage() {
         title={t("kulams")}
         actions={
           <>
-            <ExportButtons label={t("pending")} onExport={(kind) => exportPending(kind)} />
+            <ExportButtons label={L("பட்டியல்", "List")} choices={listChoices} onExport={(kind, c) => exportList(kind, undefined, c)} />
             <ExportButtons label={t("kulams")} onExport={exportSummary} />
           </>
         }
@@ -152,7 +165,7 @@ export default function KulamsPage() {
                   )}
                   <div className="relative mt-4 flex gap-2">
                     <Link href={`/members?kulam=${k.id}`} className="btn btn-ghost flex-1 !py-2 text-sm">{t("members")}</Link>
-                    <ExportButtons compact label={`${k.name} ${t("pending")}`} onExport={(kind) => exportPending(kind, k)} />
+                    <ExportButtons compact label={k.name} choices={listChoices} onExport={(kind, c) => exportList(kind, k, c)} />
                   </div>
                 </motion.div>
               );

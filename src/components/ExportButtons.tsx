@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { useApp } from "./Providers";
 import type { ExportKind } from "@/lib/data";
 
@@ -32,22 +33,58 @@ export function XlsIcon({ size = 20 }: { size?: number }) {
 }
 
 /** Excel + PDF export pair. `compact` = icon-only buttons for cards. */
+export type ExportChoice = { value: string; label: string; hint?: string };
+
+/**
+ * Excel + PDF buttons. With `choices`, tapping a button first opens a small
+ * menu (e.g. "Pending only" / "Full list") and passes the pick to onExport.
+ */
 export function ExportButtons({
   onExport,
   label,
   compact,
+  choices,
 }: {
-  onExport: (kind: ExportKind) => Promise<unknown> | unknown;
+  onExport: (kind: ExportKind, choice?: string) => Promise<unknown> | unknown;
   label?: string;
   compact?: boolean;
+  choices?: ExportChoice[];
 }) {
   const { toast } = useApp();
   const [busy, setBusy] = useState<ExportKind | null>(null);
-  async function run(k: ExportKind) {
+  const [menu, setMenu] = useState<ExportKind | null>(null);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const box = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  function open(k: ExportKind) {
+    if (menu === k) return setMenu(null);
+    // Fixed position over the page, so cards below can't cover it.
+    const r = box.current!.getBoundingClientRect();
+    const right = Math.max(8, window.innerWidth - r.right);
+    setPos(window.innerHeight - r.bottom < 200 ? { bottom: window.innerHeight - r.top + 8, right } : { top: r.bottom + 8, right });
+    setMenu(k);
+  }
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (!box.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const shut = () => setMenu(null);
+    document.addEventListener("pointerdown", close);
+    window.addEventListener("scroll", shut, true);
+    window.addEventListener("resize", shut);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      window.removeEventListener("scroll", shut, true);
+      window.removeEventListener("resize", shut);
+    };
+  }, [menu]);
+  async function run(k: ExportKind, choice?: string) {
     if (busy) return;
+    setMenu(null);
     setBusy(k);
     try {
-      await onExport(k);
+      await onExport(k, choice);
     } catch (e) {
       toast((e as Error).message || "Export failed", "error");
     } finally {
@@ -59,7 +96,7 @@ export function ExportButtons({
     <button
       key={k}
       type="button"
-      onClick={() => run(k)}
+      onClick={() => (choices?.length ? open(k) : run(k))}
       disabled={!!busy}
       aria-label={`${label || ""} ${k === "pdf" ? "PDF" : "Excel"}`}
       className={`btn btn-ghost !py-1.5 text-sm ${compact ? "!px-2" : ""} ${k === "pdf" ? "text-red-700 hover:border-red-300 hover:bg-red-50" : "text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50"}`}
@@ -68,5 +105,37 @@ export function ExportButtons({
       {!compact && <span>{label ? `${label} ` : ""}{k === "pdf" ? "PDF" : "Excel"}</span>}
     </button>
   );
-  return <div className="flex gap-1.5">{btn("xlsx")}{btn("pdf")}</div>;
+  return (
+    <div ref={box} className="relative flex gap-1.5">
+      {btn("xlsx")}
+      {btn("pdf")}
+      {typeof document !== "undefined" &&
+        createPortal(
+      <AnimatePresence>
+        {menu && choices && (
+          <motion.div
+            ref={pop}
+            style={pos}
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.15 }}
+            className="fixed z-[80] w-60 overflow-hidden rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-amber-200"
+          >
+            <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-900/50">
+              {menu === "pdf" ? <PdfIcon size={14} /> : <XlsIcon size={14} />} {menu === "pdf" ? "PDF" : "Excel"}
+            </div>
+            {choices.map((c) => (
+              <button key={c.value} type="button" onClick={() => run(menu, c.value)} className="block w-full rounded-xl px-3 py-2 text-left hover:bg-amber-50 active:bg-amber-100">
+                <span className="block text-sm font-semibold text-maroon-900">{c.label}</span>
+                {c.hint && <span className="block text-[11px] text-amber-900/55">{c.hint}</span>}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>,
+          document.body
+        )}
+    </div>
+  );
 }

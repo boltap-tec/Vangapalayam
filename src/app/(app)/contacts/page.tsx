@@ -160,7 +160,7 @@ export default function ContactsPage() {
   return (
     <>
       <PageHeader
-        title={`📇 ${L("முக்கிய தொடர்புகள்", "Important contacts")}`}
+        title={`📇 ${L("முக்கிய தொடர்புகள்", "Useful Numbers")}`}
         subtitle={L("ஊருக்கு பயனுள்ள தொடர்புகள் — அனைவரும் சேர்க்கலாம்", "Useful numbers for the village — anyone can add")}
         actions={
           !missing && (
