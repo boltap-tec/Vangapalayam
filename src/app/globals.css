@@ -22,7 +22,9 @@
   --color-gold-500: #c99a2e;
   --color-gold-600: #a67c1a;
   --color-cream: #f6f8f1;
-  --font-sans: var(--font-tamil), var(--font-latin), system-ui, sans-serif;
+  /* Noto Sans Tamil carries its own Latin letters. (A missing --font-latin here
+     used to void the whole font list, leaving the phone's system font.) */
+  --font-sans: var(--font-tamil), system-ui, sans-serif;
   --font-display: var(--font-display-face), var(--font-tamil), serif;
 }
 
@@ -39,7 +41,7 @@ body {
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-tamil), system-ui, sans-serif;
   background-image:
     radial-gradient(circle at 1px 1px, rgba(166, 124, 26, 0.09) 1px, transparent 0),
     radial-gradient(circle at 100% 0%, rgba(201, 154, 46, 0.1), transparent 40%),

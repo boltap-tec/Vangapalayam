@@ -80,6 +80,55 @@ async function iconDataUrl(): Promise<string> {
   }
 }
 
+let fontCssCache: Promise<string> | null = null;
+
+/**
+ * The app's fonts as CSS with the font files inlined. Pages are drawn as
+ * pictures, and a picture can't fetch fonts on its own, so without this the
+ * phone's plain system Tamil font is used (uneven, "broken" letters).
+ */
+function appFontCss(): Promise<string> {
+  if (fontCssCache) return fontCssCache;
+  fontCssCache = (async () => {
+    await document.fonts.ready;
+    const toData = async (url: string) => {
+      const blob = await (await fetch(url)).blob();
+      return await new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result));
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(blob);
+      });
+    };
+    const out: string[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of Array.from(rules)) {
+        if (!(rule instanceof CSSFontFaceRule)) continue;
+        if (!/noto sans tamil|catamaran/i.test(rule.style.getPropertyValue("font-family"))) continue;
+        let css = rule.cssText;
+        const base = sheet.href || location.href;
+        for (const m of css.matchAll(/url\((["']?)([^"')]+)\1\)/g)) {
+          if (m[2].startsWith("data:")) continue;
+          try {
+            css = css.replace(m[0], `url("${await toData(new URL(m[2], base).href)}")`);
+          } catch {
+            /* keep the remote url */
+          }
+        }
+        out.push(css);
+      }
+    }
+    return out.join("\n");
+  })().catch(() => "");
+  return fontCssCache;
+}
+
 export async function buildPdf(title: string, sheets: Record<string, Row[]>): Promise<jsPDF> {
   const entries = Object.entries(sheets).filter(([, rows]) => rows.length);
   const wide = entries.some(([, rows]) => Object.keys(rows[0]).length > 6);
@@ -88,7 +137,9 @@ export async function buildPdf(title: string, sheets: Record<string, Row[]>): Pr
   const doc = new jsPDF({ orientation: wide ? "landscape" : "portrait", unit: "pt", format: "a4", compress: true });
   const pw = doc.internal.pageSize.getWidth();
   const ph = doc.internal.pageSize.getHeight();
-  const font = getComputedStyle(document.body).fontFamily;
+  const css = getComputedStyle(document.documentElement);
+  const font = `${css.getPropertyValue("--font-tamil") || '"Noto Sans Tamil"'}, sans-serif`;
+  const fontEmbedCSS = await appFontCss();
   const now = new Date();
   const today = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   const time = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
@@ -270,10 +321,14 @@ export async function buildPdf(title: string, sheets: Record<string, Row[]>): Pr
   }
 
   try {
+    const opts = { quality: 0.92, pixelRatio: 3, backgroundColor: "#ffffff", width: W, height: H, fontEmbedCSS };
+    // Throw-away first draw: browsers often paint before the inlined fonts
+    // are ready, so the first picture would come out in the fallback font.
+    if (pages.length) await toJpeg(pages[0], { ...opts, pixelRatio: 0.3 });
     for (let i = 0; i < pages.length; i++) {
       const pn = pages[i].querySelector("[data-pn]");
       if (pn) pn.textContent = `${i + 1} / ${pages.length}`;
-      const img = await toJpeg(pages[i], { quality: 0.9, pixelRatio: 2, backgroundColor: "#ffffff", width: W, height: H });
+      const img = await toJpeg(pages[i], opts);
       if (i > 0) doc.addPage();
       doc.addImage(img, "JPEG", 0, 0, pw, ph);
     }
