@@ -18,7 +18,7 @@ const display = Catamaran({
 
 export const metadata: Metadata = {
   title: "வாங்கப்பாளையம் திருக்கோவில்",
-  description: "Vangapalayam temple tax & donation collection",
+  description: "நம் கோவில் · நம் ஊர் · நம் மக்கள் — Vangapalayam temple & village app",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
 };

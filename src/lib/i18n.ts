@@ -2,7 +2,7 @@ export type Lang = "ta" | "en";
 
 const dict = {
   appName: ["வாங்கப்பாளையம்", "Vangapalayam"],
-  templeSub: ["திருக்கோவில் வரி & நன்கொடை", "Temple Tax & Donations"],
+  templeSub: ["நம் கோவில் · நம் ஊர் · நம் மக்கள்", "Our temple · Our village · Our people"],
   home: ["முகப்பு", "Home"],
   members: ["உறுப்பினர்கள்", "Members"],
   collect: ["வசூல்", "Collect"],

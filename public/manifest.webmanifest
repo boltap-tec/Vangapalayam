@@ -1,7 +1,7 @@
 {
   "name": "வாங்கப்பாளையம் திருக்கோவில்",
   "short_name": "வாங்கப்பாளையம்",
-  "description": "Temple tax & donation collection",
+  "description": "நம் கோவில் · நம் ஊர் · நம் மக்கள் — Vangapalayam temple & village app",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
