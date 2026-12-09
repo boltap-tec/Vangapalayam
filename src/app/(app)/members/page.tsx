@@ -30,7 +30,8 @@ export default function MembersPage() {
 }
 
 const PAGE = 40;
-type Status = "all" | "pending" | "paid" | "old";
+type Status = "all" | "partly" | "unpaid" | "paid" | "old";
+const STATUSES: Status[] = ["all", "partly", "unpaid", "paid", "old"];
 
 function Members() {
   const { t, profile } = useApp();
@@ -48,7 +49,8 @@ function Members() {
   }, []);
   const [q, setQ] = useState(saved.q ?? "");
   const [kulam, setKulam] = useState<number | null>(sp.get("kulam") ? Number(sp.get("kulam")) : saved.kulam ?? null);
-  const [status, setStatus] = useState<Status>(saved.status ?? "all");
+  // Older saved views may hold a status that no longer exists (e.g. "pending").
+  const [status, setStatus] = useState<Status>(saved.status && STATUSES.includes(saved.status) ? saved.status : "all");
   const [limit, setLimit] = useState(saved.limit ?? PAGE);
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -101,7 +103,8 @@ function Members() {
     return members.filter((m) => {
       if (m.active === false) return false;
       if (kulam && m.kulam_id !== kulam) return false;
-      if (status === "pending" && !(Number(m.new_pending) > 0)) return false;
+      if (status === "partly" && !(Number(m.new_pending) > 0 && Number(m.new_paid) > 0)) return false;
+      if (status === "unpaid" && !(Number(m.new_pending) > 0 && !(Number(m.new_paid) > 0))) return false;
       if (status === "paid" && !(Number(m.new_pending) <= 0)) return false;
       if (status === "old" && !(Number(m.old_pending) > 0)) return false;
       return match(m.name, m.ref_number, m.ref_name, m.phone);
@@ -165,8 +168,9 @@ function Members() {
           onChange={(v) => { setStatus(v); setLimit(PAGE); }}
           options={[
             { value: "all", label: t("all") },
-            { value: "pending", label: t("pending") },
-            { value: "paid", label: t("fullyPaid") },
+            { value: "paid", label: "✅ " + t("fullyPaid") },
+            { value: "partly", label: "⏳ " + t("partPaid") },
+            { value: "unpaid", label: "⛔ " + t("notPaid") },
             { value: "old", label: "🕰️ " + t("oldTax") },
           ]}
         />}
