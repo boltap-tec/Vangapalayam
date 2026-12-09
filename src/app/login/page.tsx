@@ -7,6 +7,16 @@ import { supabase, isConfigured } from "@/lib/supabase";
 import { normalizePhone, phoneToEmail, toSecret } from "@/lib/auth-utils";
 import { useApp } from "@/components/Providers";
 import { Ticker } from "@/components/Ticker";
+import { isApp } from "@/lib/data";
+
+/** Short device label for the login history, e.g. "Android app", "Chrome · Windows". */
+function deviceLabel(): string {
+  const ua = navigator.userAgent;
+  const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iPhone" : /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "Other";
+  if (isApp()) return `${os} app`;
+  const br = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  return `${br} · ${os}`;
+}
 
 export default function LoginPage() {
   const { t, lang, setLang, toast } = useApp();
@@ -22,7 +32,9 @@ export default function LoginPage() {
     setBusy(true);
     const { error } = await supabase().auth.signInWithPassword({ email: phoneToEmail(p), password: toSecret(pin) });
     setBusy(false);
-    if (error) toast(t("wrongLogin"), "error");
+    if (error) return toast(t("wrongLogin"), "error");
+    // Login history (super admin sees it in மாற்ற வரலாறு). Never blocks login.
+    void supabase().rpc("log_login", { p_device: deviceLabel() }).then(() => {}, () => {});
   }
 
   return (

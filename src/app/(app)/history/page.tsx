@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, Lock, RotateCcw, Search } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
+import { LoginHistory } from "@/components/LoginHistory";
 import { loadMembers } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
@@ -74,6 +75,7 @@ export default function HistoryPage() {
   const [more, setMore] = useState(false);
   const [kind, setKind] = useState<Kind>("all");
   const [act, setAct] = useState<Act>("changes");
+  const [view, setView] = useState<"changes" | "logins">("changes");
   const [q, setQ] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
   const [kulamNames, setKulamNames] = useState<Record<string, string>>({});
@@ -180,6 +182,21 @@ export default function HistoryPage() {
     <>
       <PageHeader title={`📜 ${t("history")}`} subtitle={t("permanentNote")} />
 
+      <div className="mb-4">
+        <Segmented
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "changes", label: `📜 ${L("மாற்றங்கள்", "Changes")}` },
+            { value: "logins", label: `🔐 ${L("உள்நுழைவு வரலாறு", "Login history")}` },
+          ]}
+        />
+      </div>
+
+      {view === "logins" ? (
+        <LoginHistory />
+      ) : (
+      <>
       <div className="card mb-4 space-y-3 p-4">
         <Segmented
           value={act}
@@ -312,6 +329,8 @@ export default function HistoryPage() {
             </div>
           )}
         </div>
+      )}
+      </>
       )}
     </>
   );
