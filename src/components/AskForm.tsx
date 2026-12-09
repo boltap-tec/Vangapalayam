@@ -58,7 +58,7 @@ export function AskForm({ open, onClose, onSaved, edit }: { open: boolean; onClo
 
   async function save() {
     if (!topicKey) return toast(L("தலைப்பு வகையைத் தேர்ந்தெடுக்கவும்", "Choose a topic"), "error");
-    if (title.trim().length < 3) return toast(L("கேள்வியை எழுதவும்", "Write your question"), "error");
+    if (title.trim().length < 3) return toast(L("உங்கள் கேள்வி அல்லது பிரச்சனையை எழுதவும்", "Write your question or problem"), "error");
     setBusy(true);
     try {
       const sb = supabase();
@@ -89,7 +89,7 @@ export function AskForm({ open, onClose, onSaved, edit }: { open: boolean; onClo
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={edit ? L("கேள்வியைத் திருத்து", "Edit question") : L("புதிய கேள்வி", "New question")}>
+    <Modal open={open} onClose={onClose} title={edit ? L("கேள்வியைத் திருத்து", "Edit question") : L("கேள்வி / பிரச்சனை", "Question / problem")}>
       <div className="space-y-3">
         <div>
           <span className="label">{L("வகை", "Topic")} *</span>
@@ -107,12 +107,12 @@ export function AskForm({ open, onClose, onSaved, edit }: { open: boolean; onClo
           </div>
         </div>
         <label className="block">
-          <span className="label">{L("கேள்வி", "Question")} *</span>
-          <input className="input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("எ.கா. திருவிழா தேதி எப்போது?", "e.g. When is the festival date?")} />
+          <span className="label">{L("உங்கள் கேள்வி அல்லது பிரச்சனை", "Your question or problem")} *</span>
+          <input className="input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("எ.கா. கோவில் அருகே தெரு விளக்கு எரியவில்லை", "e.g. Street light near the temple is not working")} />
         </label>
         <label className="block">
           <span className="label">{L("விவரம்", "Details")}</span>
-          <textarea className="input min-h-[90px]" maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
+          <textarea className="input min-h-[90px]" maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={L("எங்கே, எப்போதிலிருந்து, என்ன நடக்கிறது — விவரமாக எழுதுங்கள்", "Where, since when, what is happening — add details")} />
         </label>
 
         <div>
