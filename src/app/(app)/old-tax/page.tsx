@@ -11,7 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { AvatarCall, CallButton, WithCall } from "@/components/CallButton";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { CountUp, Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
-import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 import { canCollect, isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
@@ -73,7 +73,9 @@ export default function OldTaxPage() {
   }, [receipts, kulam, q]);
 
   function doExport(kind: ExportKind) {
-    return exportFile(kind, `old-tax-register`, {
+    const kName = kulam ? kulams.find((k) => k.id === kulam)?.name : null;
+    const nature = status === "pending" ? "old-tax-pending" : status === "cleared" ? "old-tax-cleared" : "old-tax";
+    return exportFile(kind, exportName(kName, nature), {
       Old_Tax_Ledger: list.map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,

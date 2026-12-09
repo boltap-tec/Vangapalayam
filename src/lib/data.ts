@@ -157,6 +157,17 @@ export function whatsappUrl(phone: string | null | undefined, text: string) {
 
 export type ExportKind = "xlsx" | "pdf";
 
+/**
+ * File name for an export: <kulam>_<what it is>_<date or range>,
+ * e.g. "அந்துவன்-குலம்_pending_2026-12-09". No kulam chosen = "all-kulams".
+ */
+export function exportName(kulam: string | null | undefined, nature: string, when?: string) {
+  const clean = (x: string) => x.normalize("NFC").replace(/[\\/:*?"<>|()[\]]+/g, " ").trim().replace(/\s+/g, "-");
+  const today = new Date();
+  const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return [kulam ? clean(kulam) : "all-kulams", clean(nature), when ? clean(when) : stamp].filter(Boolean).join("_");
+}
+
 /** Export the same data as Excel or PDF. `base` is the file name without extension. */
 export async function exportFile(kind: ExportKind, base: string, sheets: Record<string, Record<string, unknown>[]>, title?: string) {
   if (kind === "xlsx") return exportExcel(`${base}.xlsx`, sheets);

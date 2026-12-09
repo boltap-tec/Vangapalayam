@@ -9,10 +9,10 @@ import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
-import { exportFile, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { makeMatcher } from "@/lib/search";
-import { rupees, todayStamp } from "@/lib/format";
+import { rupees } from "@/lib/format";
 import { normalizePhone } from "@/lib/auth-utils";
 import { scopedKulams } from "@/lib/types";
 import { canCollect, isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
@@ -148,7 +148,10 @@ function Members() {
       sheets[key] = g.rows;
     });
     const kulamName = kulam ? kulams.find((k) => k.id === kulam)?.name : null;
-    return exportFile(kind, `members-${kulamName ? "kulam" : "kulam-wise"}-${todayStamp()}`, sheets, `${t("members")} · ${kulamName || t("kulamWise")}`);
+    const nature = !withAmounts
+      ? "contacts"
+      : ({ all: "members", paid: "fully-paid", partly: "partly-paid", unpaid: "not-paid", old: "old-tax-pending" } as const)[status];
+    return exportFile(kind, exportName(kulamName, nature), sheets, `${t("members")} · ${kulamName || t("kulamWise")}`);
   }
 
   return (

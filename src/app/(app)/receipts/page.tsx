@@ -9,7 +9,7 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { CallButton, WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
-import { exportFile, type ExportKind, loadPayments, type Book } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadPayments, type Book } from "@/lib/data";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
@@ -84,7 +84,9 @@ function Receipts() {
   ];
 
   function doExport(kind: ExportKind) {
-    return exportFile(kind, `${book === "old" ? "old-tax-" : ""}receipts-${from || "all"}-${to || "all"}`, {
+    const kName = kulamId ? kulams.find((k) => k.id === kulamId)?.name : null;
+    const nature = `${mode ? mode.toLowerCase() + "-" : ""}${book === "old" ? "old-tax-receipts" : "receipts"}`;
+    return exportFile(kind, exportName(kName, nature, from || to ? `${from || "start"}-to-${to || "today"}` : undefined), {
       Receipts: list.map((r) => ({
         Receipt_No: r.receipt_no,
         Date: fmtDate(r.paid_on),

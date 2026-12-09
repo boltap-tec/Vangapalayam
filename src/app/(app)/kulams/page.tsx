@@ -8,7 +8,7 @@ import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Bar, CountUp, ListSkeleton, PageHeader, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { exportFile, type ExportKind, loadMembers } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadMembers } from "@/lib/data";
 import { pct, rupees } from "@/lib/format";
 import { scopedKulams, type KulamSummary } from "@/lib/types";
 
@@ -47,7 +47,7 @@ export default function KulamsPage() {
       Old_Paid: k.old_paid,
       Old_Pending: k.old_pending,
     });
-    return exportFile(kind, `kulam-summary`, {
+    return exportFile(kind, exportName(null, "summary"), {
       Summary: [
         map("Total", total),
         ...(rows || []).map((k) =>
@@ -67,7 +67,7 @@ export default function KulamsPage() {
 
   async function exportPending(kind: ExportKind, k?: KulamSummary) {
     const ms = (await loadMembers()).filter((m) => m.active && (Number(m.new_pending) > 0 || Number(m.old_pending) > 0) && (!k || m.kulam_id === k.id));
-    return exportFile(kind, `pending-${k ? k.code : "all"}`, {
+    return exportFile(kind, exportName(k?.name, "pending"), {
       Pending: ms.map((m) => ({
         Ref_Number: m.ref_number,
         Name: m.name,

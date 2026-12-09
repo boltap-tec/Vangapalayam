@@ -10,7 +10,7 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
 import { SegmentBar, STATUS_COLORS } from "@/components/charts";
-import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
 import { isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
@@ -135,7 +135,8 @@ export default function ReportsPage() {
 
   function doExport(kind: ExportKind) {
     if (!r) return;
-    return exportFile(kind, `report-${from || "all"}-${to || "all"}`, {
+    const kName = kulamId ? kulams.find((k) => k.id === kulamId)?.name : null;
+    return exportFile(kind, exportName(kName, "report", from || to ? `${from || "start"}-to-${to || "today"}` : undefined), {
       Monthly: r.monthly.map((m) => ({ Month: m.key, Cash: m.parts.Cash || 0, Account: m.parts.Account || 0, UPI: m.parts.UPI || 0, Total: MODES.reduce((a, k) => a + (m.parts[k] || 0), 0) })),
       Kulam_Ranking: r.kulamRank.map((k) => ({ Kulam: k.name, Members: k.n, Total_Tax: k.tax, Paid: k.paid, Pending: k.pending, "Collection %": k.p })),
       Old_Tax_Due: r.oldDue.map((x) => ({ Ref: x.m.ref_number, Name: x.m.name, Kulam: x.m.kulam_name, Mobile: x.m.phone, Old_Tax: x.old, Old_Paid: x.cleared, Old_Pending: x.due })),
