@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { isStaff } from "@/lib/types";
 
 type Cfg = { enabled: boolean; date: string; time: string; target: number | null; donations: boolean; oldTax: boolean; showAmounts: boolean };
-type Fund = { new_tax: number; new_paid: number; old_tax: number; old_paid: number; families: number; families_paid: number; donations: number; donors: number; today: number };
+type Fund = { new_tax: number; new_paid: number; old_tax: number; old_paid: number; families: number; families_paid: number; families_partly?: number; families_unpaid?: number; donations: number; donors: number; today: number };
 
 const DEFAULT: Cfg = { enabled: true, date: "2027-03-18", time: "06:00", target: null, donations: true, oldTax: true, showAmounts: true };
 const KEY = "kumbabishekam";
@@ -155,8 +155,9 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
                   {fund.today > 0 && <div className="text-xs font-bold text-gold-300">+₹{fund.today.toLocaleString("en-IN")} {L("இன்று", "today")}</div>}
                 </div>
               )}
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-                <Stat label={L("வரி செலுத்திய குடும்பங்கள்", "Families paid")} value={`${fund.families_paid} / ${fund.families}`} />
+              <Families fund={fund} L={L} />
+              <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                {fund.families_partly === undefined && <Stat label={L("வரி செலுத்திய குடும்பங்கள்", "Families paid")} value={`${fund.families_paid} / ${fund.families}`} />}
                 {amounts && <Stat label={L("புதிய வரி", "New tax")} value={`₹${fund.new_paid.toLocaleString("en-IN")}`} />}
                 {amounts && cfg.oldTax && <Stat label={L("பழைய வரி", "Old tax")} value={`₹${fund.old_paid.toLocaleString("en-IN")}`} />}
                 {amounts && cfg.donations && <Stat label={`${L("நன்கொடை", "Donations")} · ${fund.donors}`} value={`₹${fund.donations.toLocaleString("en-IN")}`} />}
@@ -213,6 +214,39 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
         )}
       </Modal>
     </>
+  );
+}
+
+/** Families: fully paid / partly paid / not paid, with a three-colour bar. */
+function Families({ fund, L }: { fund: Fund; L: (ta: string, en: string) => string }) {
+  if (fund.families_partly === undefined || fund.families_unpaid === undefined || !fund.families) return null;
+  const parts: [number, string, string, string, string][] = [
+    [fund.families_paid, "✅", L("முழுவதும் செலுத்தப்பட்டது", "Fully paid"), "bg-emerald-400", "text-emerald-200"],
+    [fund.families_partly, "⏳", L("பகுதி செலுத்தப்பட்டது", "Partly paid"), "bg-gold-300", "text-gold-300"],
+    [fund.families_unpaid, "⛔", L("செலுத்தப்படவில்லை", "Not paid"), "bg-red-400", "text-red-200"],
+  ];
+  return (
+    <div className="mt-3 rounded-xl bg-white/10 p-3 ring-1 ring-white/15">
+      <div className="flex items-baseline justify-between text-xs text-white/75">
+        <span>{L("குடும்பங்கள்", "Families")}</span>
+        <span className="font-bold text-white">{fund.families}</span>
+      </div>
+      <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-black/25">
+        {parts.map(([n, , , bar], i) => (
+          <motion.div key={i} className={bar} initial={{ width: 0 }} animate={{ width: `${(100 * n) / fund.families}%` }} transition={{ duration: 1.2, ease: "easeOut", delay: 0.2 * i }} />
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+        {parts.map(([n, icon, label, , tone], i) => (
+          <div key={i} className="min-w-0">
+            <div className={`font-display text-xl font-extrabold tabular-nums ${tone}`}>{n}</div>
+            <div className="text-[11px] leading-tight text-white/80">
+              {icon} {label}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

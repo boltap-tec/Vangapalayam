@@ -12,6 +12,8 @@ language sql stable security definer set search_path = public as $$
     'old_paid',      coalesce(sum(old_paid), 0),
     'families',      count(*) filter (where new_tax > 0),
     'families_paid', count(*) filter (where new_tax > 0 and new_pending <= 0),
+    'families_partly', count(*) filter (where new_tax > 0 and new_pending > 0 and new_paid > 0),
+    'families_unpaid', count(*) filter (where new_tax > 0 and new_pending > 0 and new_paid <= 0),
     'donations',     (select coalesce(sum(amount), 0) from donations),
     'donors',        (select count(*) from donations),
     'today',         (select coalesce(sum(amount), 0) from payments where paid_on = current_date)
