@@ -177,13 +177,13 @@ export function Segmented<T extends string>({
   options: { value: T; label: string; icon?: React.ReactNode }[];
 }) {
   return (
-    <div className="flex rounded-2xl bg-amber-100/70 p-1">
+    <div className="flex flex-wrap rounded-2xl bg-amber-100/70 p-1">
       {options.map((o) => (
         <button
           type="button"
           key={o.value}
           onClick={() => onChange(o.value)}
-          className="relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-semibold sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-sm"
+          className="relative flex shrink-0 flex-auto items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-sm"
         >
           {value === o.value && (
             <motion.span

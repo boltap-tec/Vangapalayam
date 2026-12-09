@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { KeyRound, Search, ShieldCheck, UserPlus, History } from "lucide-react";
 import { useApp } from "@/components/Providers";
-import { CallButton } from "@/components/CallButton";
-import { Avatar } from "@/components/Avatar";
+import { AvatarCall } from "@/components/CallButton";
 import { ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { fetchAll } from "@/lib/data";
@@ -107,8 +106,8 @@ export default function UsersPage() {
                   transition={{ delay: Math.min(i, 12) * 0.03 }}
                   className="card flex items-center gap-3 p-4 transition hover:shadow-lg"
                 >
-                  <button onClick={() => setEdit(u)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <Avatar name={u.display_name || u.phone} path={u.photo_path} size={48} />
+                  <AvatarCall name={u.display_name || u.phone} path={u.photo_path} phone={u.phone} size={48} />
+                  <button onClick={() => setEdit(u)} className="flex min-w-0 flex-1 items-center gap-3 pl-1 text-left">
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-bold text-maroon-900">{u.display_name || "—"}</div>
                     <div className="text-sm text-amber-900/60">{u.phone}</div>
@@ -121,9 +120,8 @@ export default function UsersPage() {
                       </div>
                     )}
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ROLE_LABEL[u.role].color}`}>{ROLE_LABEL[u.role][lang]}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${ROLE_LABEL[u.role].color}`}>{ROLE_LABEL[u.role][lang]}</span>
                   </button>
-                  <CallButton phone={u.phone} name={u.display_name} size={38} />
                 </motion.div>
               ))}
             </div>

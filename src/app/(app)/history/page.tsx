@@ -256,12 +256,12 @@ export default function HistoryPage() {
 
                 {r.action === "UPDATE" ? (
                   <div className="mt-2 overflow-hidden rounded-xl ring-1 ring-amber-100">
-                    <table className="w-full text-sm">
+                    <table className="w-full table-fixed text-sm [overflow-wrap:anywhere]">
                       <thead className="bg-amber-50 text-[11px] text-amber-900/60">
                         <tr>
-                          <th className="p-2 text-left font-semibold" />
+                          <th className="w-[28%] p-2 text-left font-semibold" />
                           <th className="p-2 text-left font-semibold">{t("before")}</th>
-                          <th className="p-2" />
+                          <th className="w-7 p-1" />
                           <th className="p-2 text-left font-semibold">{t("after")}</th>
                         </tr>
                       </thead>
@@ -270,7 +270,7 @@ export default function HistoryPage() {
                           <tr key={k} className="border-t border-amber-100">
                             <td className="p-2 text-xs text-amber-900/70">{FIELD[k] ? L(FIELD[k][0], FIELD[k][1]) : k}</td>
                             <td className="p-2 text-red-700 line-through decoration-red-300">{show(k, r.old_data![k])}</td>
-                            <td className="p-2 text-amber-900/40"><ArrowRight size={14} /></td>
+                            <td className="p-1 text-amber-900/40"><ArrowRight size={14} /></td>
                             <td className="p-2 font-semibold text-emerald-700">{show(k, r.new_data![k])}</td>
                           </tr>
                         ))}
@@ -288,7 +288,7 @@ export default function HistoryPage() {
                   </div>
                 )}
 
-                <div className="mt-2 flex items-center gap-3 text-xs text-amber-900/55">
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-amber-900/55">
                   <span>
                     {t("by")}: <b>{r.done_by_name || (r.done_by ? r.done_by.slice(0, 8) : "system")}</b>
                   </span>

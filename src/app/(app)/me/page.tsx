@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, DatabaseBackup, Languages, LogOut } from "lucide-react";
+import { Bell, BellOff, Camera, DatabaseBackup, Languages, LogOut } from "lucide-react";
 import { downloadBackup } from "@/lib/data";
 import { motion } from "framer-motion";
 import { useApp } from "@/components/Providers";
@@ -10,7 +10,8 @@ import { MyTax } from "@/components/MyTax";
 import { ChangePasswordForm } from "@/components/PasswordPrompt";
 import { PageHeader } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { ROLE_LABEL } from "@/lib/types";
+import { ROLE_LABEL, canCollect } from "@/lib/types";
+import { playBell, primeAudio, setSoundOn, soundOn } from "@/lib/sound";
 
 async function squareJpeg(file: File, size = 512): Promise<Blob> {
   const bmp = await createImageBitmap(file);
@@ -19,6 +20,52 @@ async function squareJpeg(file: File, size = 512): Promise<Blob> {
   c.width = c.height = size;
   c.getContext("2d")!.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
   return new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.85));
+}
+
+function SoundSection() {
+  const { t } = useApp();
+  // Rendered only after login (client side), so localStorage is available.
+  const [on, setOn] = useState(soundOn);
+  function toggle() {
+    const next = !on;
+    setSoundOn(next);
+    setOn(next);
+    if (next) {
+      primeAudio();
+      playBell();
+    }
+  }
+  return (
+    <section className="card flex items-center gap-4 p-5">
+      <motion.span
+        key={String(on)}
+        initial={{ rotate: 0 }}
+        animate={on ? { rotate: [0, -18, 14, -8, 0] } : { rotate: 0 }}
+        transition={{ duration: 0.7 }}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow ${on ? "bg-gradient-to-br from-gold-400 to-saffron-600" : "bg-gray-400"}`}
+      >
+        {on ? <Bell size={22} /> : <BellOff size={22} />}
+      </motion.span>
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-lg font-bold text-maroon-800">{t("soundTitle")}</h2>
+        <p className="text-xs text-amber-900/60">{t("soundNote")}</p>
+        {on && (
+          <button onClick={() => { primeAudio(); playBell(); }} className="mt-1 text-xs font-bold text-saffron-600 underline">
+            🔔 {t("soundTest")}
+          </button>
+        )}
+      </div>
+      <button
+        role="switch"
+        aria-checked={on}
+        aria-label={t("soundTitle")}
+        onClick={toggle}
+        className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-500" : "bg-gray-300"}`}
+      >
+        <motion.span layout transition={{ type: "spring", stiffness: 500, damping: 30 }} className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow ${on ? "right-1" : "left-1"}`} />
+      </button>
+    </section>
+  );
 }
 
 function BackupSection() {
@@ -97,6 +144,8 @@ export default function MePage() {
           </button>
         </div>
       </div>
+
+      {canCollect(profile.role) && <SoundSection />}
 
       <section className="card p-5">
         <h2 className="mb-3 font-display text-lg font-bold text-maroon-800">{t("changePassword")}</h2>

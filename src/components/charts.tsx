@@ -140,13 +140,13 @@ export function SegmentBar({ segments }: { segments: { label: string; value: num
           />
         ))}
       </div>
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
         {segments.map((s) => (
-          <div key={s.label} className="rounded-2xl bg-white p-3 ring-1 ring-amber-100">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900/75">
+          <div key={s.label} className="rounded-2xl bg-white p-2 ring-1 ring-amber-100 sm:p-3">
+            <div className="flex items-start gap-1 text-[11px] font-semibold leading-tight text-amber-900/75 sm:text-xs">
               <span>{s.icon}</span> {s.label}
             </div>
-            <div className="font-display text-2xl font-extrabold text-maroon-900">{s.value}</div>
+            <div className="font-display text-xl font-extrabold text-maroon-900 sm:text-2xl">{s.value}</div>
             <div className="text-[11px] text-amber-900/55">{Math.round((s.value / total) * 100)}%{s.sub ? ` · ${s.sub}` : ""}</div>
           </div>
         ))}

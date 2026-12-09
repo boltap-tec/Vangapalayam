@@ -5,10 +5,9 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Banknote, CalendarDays, CreditCard, Landmark, QrCode, Sun } from "lucide-react";
 import { useApp } from "@/components/Providers";
-import { CallButton } from "@/components/CallButton";
+import { AvatarCall } from "@/components/CallButton";
 import { MyTax } from "@/components/MyTax";
 import { Bar, CountUp, PageHeader, ProgressRing, Skeleton, fadeUp, stagger } from "@/components/ui";
-import { Avatar } from "@/components/Avatar";
 import { supabase } from "@/lib/supabase";
 import { fetchAll } from "@/lib/data";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
@@ -90,7 +89,7 @@ function Dashboard() {
       <motion.div
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="temple-gradient relative overflow-hidden rounded-3xl p-6 text-white shadow-xl md:p-8"
+        className="temple-gradient relative overflow-hidden rounded-3xl p-4 text-white shadow-xl sm:p-6 md:p-8"
       >
         <motion.div
           className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-20"
@@ -100,7 +99,7 @@ function Dashboard() {
         />
         <div className="relative flex flex-col items-center gap-6 sm:flex-row">
           <ProgressRing value={p} size={140} label={t("collected")} />
-          <div className="grid flex-1 grid-cols-2 gap-3 self-stretch">
+          <div className="grid w-full flex-1 grid-cols-2 gap-2.5 self-stretch sm:gap-3">
             <HeroStat label={"🪔 " + t("newTax")} value={totals.tax} />
             <HeroStat label={t("paid")} value={totals.paid} />
             <HeroStat label={t("pending")} value={totals.pending} gold />
@@ -118,7 +117,7 @@ function Dashboard() {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col gap-4 rounded-3xl border-2 border-dashed border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-5 transition hover:shadow-lg sm:flex-row sm:items-center"
+            className="flex flex-col gap-4 rounded-3xl border-2 border-dashed border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-4 transition sm:p-5 hover:shadow-lg sm:flex-row sm:items-center"
           >
             <div className="flex items-center gap-3 sm:w-56">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-200 text-2xl">🕰️</span>
@@ -127,7 +126,7 @@ function Dashboard() {
                 <div className="text-xs text-amber-800/70">{op}% {t("collected")}</div>
               </div>
             </div>
-            <div className="grid flex-1 grid-cols-3 gap-2 text-center">
+            <div className="grid flex-1 grid-cols-3 gap-1.5 text-center sm:gap-2">
               <OldStat label={t("oldTax")} value={totals.old} />
               <OldStat label={t("paid")} value={totals.oldPaid} />
               <OldStat label={t("pending")} value={totals.oldPending} strong />
@@ -148,7 +147,7 @@ function Dashboard() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Kulam progress */}
-        <section className="card p-5 lg:col-span-3">
+        <section className="card p-4 sm:p-5 lg:col-span-3">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-display text-xl font-bold text-maroon-800">
               <Landmark size={20} className="text-saffron-600" /> {t("kulams")}
@@ -183,7 +182,7 @@ function Dashboard() {
         </section>
 
         {/* Recent receipts */}
-        <section className="card p-5 lg:col-span-2">
+        <section className="card p-3 sm:p-5 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-xl font-bold text-maroon-800">{t("recentReceipts")}</h2>
             <Link href="/receipts" className="flex items-center gap-1 text-sm font-semibold text-saffron-600">
@@ -192,16 +191,15 @@ function Dashboard() {
           </div>
           <motion.ul variants={stagger} initial="hidden" animate="show" className="space-y-2">
             {recent.map((r) => (
-              <motion.li key={r.id} variants={fadeUp} className="flex items-center gap-2">
-                <Link href={`/members/${r.member_id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-2 transition hover:bg-amber-50">
-                  <Avatar name={r.member_name} size={42} ring={false} />
+              <motion.li key={r.id} variants={fadeUp} className="flex items-center gap-1 pl-1">
+                <AvatarCall name={r.member_name} phone={r.member_phone} size={42} ring={false} href={`/members/${r.member_id}`} />
+                <Link href={`/members/${r.member_id}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl p-2 pl-2.5 transition hover:bg-amber-50">
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
                     <div className="truncate text-xs text-amber-900/55">#{r.receipt_no} · {fmtDate(r.paid_on)} · {r.kulam_name}</div>
                   </div>
-                  <div className="font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
+                  <div className="money shrink-0 font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
                 </Link>
-                <CallButton phone={r.member_phone} name={r.member_name} size={36} />
               </motion.li>
             ))}
           </motion.ul>
@@ -213,9 +211,9 @@ function Dashboard() {
 
 function OldStat({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
   return (
-    <div className={`rounded-2xl p-2.5 ${strong ? "bg-amber-300/70" : "bg-white/70"}`}>
-      <div className="text-[11px] text-amber-900/70">{label}</div>
-      <div className="font-display text-base font-extrabold text-amber-950 sm:text-lg">
+    <div className={`rounded-2xl px-1.5 py-2.5 sm:p-2.5 ${strong ? "bg-amber-300/70" : "bg-white/70"}`}>
+      <div className="text-[11px] leading-tight text-amber-900/70">{label}</div>
+      <div className="money font-display text-[13px] font-extrabold text-amber-950 sm:text-lg">
         <CountUp value={value} />
       </div>
     </div>
@@ -226,7 +224,7 @@ function HeroStat({ label, value, gold }: { label: string; value: number; gold?:
   return (
     <div className={`rounded-2xl p-3 ${gold ? "bg-gold-400 text-maroon-900" : "bg-white/10"}`}>
       <div className={`text-xs ${gold ? "text-maroon-800" : "text-white/70"}`}>{label}</div>
-      <div className="font-display text-xl font-extrabold md:text-2xl">
+      <div className="money font-display text-base font-extrabold sm:text-xl md:text-2xl">
         <CountUp value={value} />
       </div>
     </div>
@@ -238,7 +236,7 @@ function MiniStat({ icon, label, value, tone }: { icon: React.ReactNode; label: 
     <motion.div variants={fadeUp} whileHover={{ y: -3 }} className="card p-4">
       <div className={`mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow`}>{icon}</div>
       <div className="text-xs text-amber-900/60">{label}</div>
-      <div className="font-display text-lg font-extrabold text-maroon-900">
+      <div className="money font-display text-base font-extrabold text-maroon-900 sm:text-lg">
         <CountUp value={value} />
       </div>
     </motion.div>

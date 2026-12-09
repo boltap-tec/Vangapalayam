@@ -7,8 +7,7 @@ import { motion } from "framer-motion";
 import { TrendingUp, Hourglass, History, UserX, BadgeIndianRupee, Users2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
-import { CallButton } from "@/components/CallButton";
-import { Avatar } from "@/components/Avatar";
+import { AvatarCall } from "@/components/CallButton";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
 import { SegmentBar, STATUS_COLORS } from "@/components/charts";
 import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
@@ -163,7 +162,7 @@ export default function ReportsPage() {
       />
 
       {/* Filters: one row */}
-      <div className="card mb-5 flex flex-wrap items-end gap-3 p-4">
+      <div className="card mb-5 flex flex-wrap items-end gap-3 p-3 sm:p-4">
         <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {presets.map(([label, f, tt]) => (
             <button
@@ -175,7 +174,7 @@ export default function ReportsPage() {
             </button>
           ))}
         </div>
-        <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid min-w-[260px] flex-1 basis-full grid-cols-2 gap-3 sm:basis-0 sm:grid-cols-3">
           <div>
             <label className="label">{t("from")}</label>
             <input type="date" className="input !py-2" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -209,7 +208,7 @@ export default function ReportsPage() {
           <div className="grid gap-6">
             {/* Old tax */}
             <Section icon={<History size={20} />} title={L("பழைய வரி நிலை (தனி கணக்கு)", "Old tax status (separate ledger)")}>
-              <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
                 <MiniNum label={L("மொத்த பழைய வரி", "Old tax total")} value={r.oldTotal} />
                 <MiniNum label={L("வசூலானது", "Cleared")} value={r.oldCleared} tone="text-emerald-700" />
                 <MiniNum label={L("இன்னும் நிலுவை", "Still due")} value={r.oldTotal - r.oldCleared} tone="text-red-600" />
@@ -223,7 +222,7 @@ export default function ReportsPage() {
                 <Link href="/old-tax" className="font-bold text-maroon-700 underline">{t("oldTaxBook")} →</Link>
               </p>
               <PeopleList
-                rows={r.oldDue.slice(0, 8).map((x) => ({ m: x.m, right: rupees(x.due), sub: `${L("பழைய", "Old")} ${rupees(x.old)} · ${L("செலுத்தியது", "Paid")} ${rupees(x.cleared)}` }))}
+                rows={r.oldDue.slice(0, 8).map((x) => ({ m: x.m, right: rupees(x.due), sub: `${L("பழைய", "Old")} ${rupees(x.old)} · ${L("செலுத்தப்பட்டது", "Paid")} ${rupees(x.cleared)}` }))}
                 more={r.oldDue.length - 8}
               />
             </Section>
@@ -249,35 +248,35 @@ export default function ReportsPage() {
           <Section icon={<Users2 size={20} />} title={L("புதிய வரி செலுத்திய நிலை", "New tax payment status")}>
             <SegmentBar
               segments={[
-                { label: L("முழுவதும்", "Fully paid"), value: r.full.length, color: STATUS_COLORS.good, icon: "✅" },
-                { label: L("பகுதி", "Part paid"), value: r.partial.length, color: STATUS_COLORS.warning, icon: "⏳" },
-                { label: L("செலுத்தவில்லை", "Not paid"), value: r.none.length, color: STATUS_COLORS.critical, icon: "⛔" },
+                { label: L("முழுவதும் செலுத்தப்பட்டது", "Fully paid"), value: r.full.length, color: STATUS_COLORS.good, icon: "✅" },
+                { label: L("பகுதி செலுத்தப்பட்டது", "Part paid"), value: r.partial.length, color: STATUS_COLORS.warning, icon: "⏳" },
+                { label: L("செலுத்தப்படவில்லை", "Not paid"), value: r.none.length, color: STATUS_COLORS.critical, icon: "⛔" },
               ]}
             />
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
-              <div className="rounded-2xl bg-red-50/50 p-3 ring-1 ring-red-100">
+              <div className="rounded-2xl bg-red-50/50 p-2.5 ring-1 ring-red-100">
                 <h3 className="flex items-center gap-2 font-display font-bold text-red-700">
                   ⛔ {L("செலுத்த வேண்டியவர்கள்", "Yet to pay")}
                   <span className="ml-auto rounded-full bg-red-100 px-2.5 py-0.5 text-sm">{r.none.length + r.partial.length}</span>
                 </h3>
-                <div className="max-h-[520px] overflow-y-auto pr-1">
+                <div className="max-h-[520px] overflow-y-auto overflow-x-hidden pr-1">
                   <PeopleList
                     rows={[...r.none, ...r.partial]
                       .sort((a, b) => Number(b.new_pending) - Number(a.new_pending))
                       .map((m) => ({
                         m,
                         right: rupees(m.new_pending),
-                        sub: Number(m.new_paid) > 0 ? `⏳ ${L("பகுதி", "Part")} ${rupees(m.new_paid)}` : `⛔ ${L("செலுத்தவில்லை", "Not paid")}`,
+                        sub: Number(m.new_paid) > 0 ? `⏳ ${L("பகுதி செலுத்தப்பட்டது", "Part paid")} ${rupees(m.new_paid)}` : `⛔ ${L("செலுத்தப்படவில்லை", "Not paid")}`,
                       }))}
                   />
                 </div>
               </div>
-              <div className="rounded-2xl bg-emerald-50/50 p-3 ring-1 ring-emerald-100">
+              <div className="rounded-2xl bg-emerald-50/50 p-2.5 ring-1 ring-emerald-100">
                 <h3 className="flex items-center gap-2 font-display font-bold text-emerald-700">
                   ✅ {L("முழுவதும் செலுத்தியவர்கள்", "Fully paid")}
                   <span className="ml-auto rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm">{r.full.length}</span>
                 </h3>
-                <div className="max-h-[520px] overflow-y-auto pr-1">
+                <div className="max-h-[520px] overflow-y-auto overflow-x-hidden pr-1">
                   <PeopleList
                     tone="text-emerald-700"
                     rows={r.full
@@ -298,9 +297,9 @@ export default function ReportsPage() {
 
 function Section({ icon, title, children, badge }: { icon: React.ReactNode; title: string; children: React.ReactNode; badge?: number }) {
   return (
-    <motion.section initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} className="card p-5">
-      <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold text-maroon-800">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-400 to-maroon-600 text-white">{icon}</span>
+    <motion.section initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} className="card p-4 sm:p-5">
+      <h2 className="mb-4 flex items-center gap-2 font-display text-base sm:text-lg font-bold text-maroon-800">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-400 to-maroon-600 text-white">{icon}</span>
         {title}
         {badge !== undefined && <span className="ml-auto rounded-full bg-red-100 px-2.5 py-0.5 text-sm text-red-700">{badge}</span>}
       </h2>
@@ -311,18 +310,18 @@ function Section({ icon, title, children, badge }: { icon: React.ReactNode; titl
 
 function Tile({ icon, label, value, strong }: { icon: React.ReactNode; label: string; value: React.ReactNode; strong?: boolean }) {
   return (
-    <div className={`rounded-2xl p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
+    <div className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
       <div className={`flex items-center gap-1.5 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>{icon} {label}</div>
-      <div className={`mt-1 font-display text-2xl font-extrabold ${strong ? "text-gold-300" : "text-maroon-900"}`}>{value}</div>
+      <div className={`money mt-1 font-display text-lg font-extrabold sm:text-2xl ${strong ? "text-gold-300" : "text-maroon-900"}`}>{value}</div>
     </div>
   );
 }
 
 function MiniNum({ label, value, tone = "text-maroon-900" }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-2xl bg-white p-3 ring-1 ring-amber-100">
-      <div className="text-[11px] text-amber-900/60">{label}</div>
-      <div className={`font-display text-lg font-extrabold ${tone}`}>{rupees(value)}</div>
+    <div className="rounded-2xl bg-white px-1.5 py-2.5 ring-1 ring-amber-100 sm:p-3">
+      <div className="text-[11px] leading-tight text-amber-900/60">{label}</div>
+      <div className={`money mt-1 font-display text-[13px] font-extrabold sm:text-lg ${tone}`}>{rupees(value)}</div>
     </div>
   );
 }
@@ -332,16 +331,16 @@ function PeopleList({ rows, more = 0, tone = "text-red-600" }: { rows: { m: Memb
   return (
     <ul className="mt-3 divide-y divide-amber-100">
       {rows.map(({ m, right, sub }) => (
-        <li key={m.id} className="flex items-center gap-3 py-2">
-          <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar name={m.name} path={m.photo_path} size={38} ring={false} />
+        <li key={m.id} className="flex items-center gap-3 py-2.5">
+          <AvatarCall name={m.name} path={m.photo_path} phone={m.phone} size={42} ring={false} href={`/members/${m.id}`} />
+          <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-2 pl-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold text-maroon-900">{m.name}</div>
-              <div className="truncate text-[11px] text-amber-900/55">{m.ref_number} · {m.kulam_name}{sub ? ` · ${sub}` : ""}</div>
+              <div className="truncate text-[11px] text-amber-900/55">{m.ref_number} · {m.kulam_name}</div>
+              {sub && <div className="truncate text-[11px] text-amber-900/55">{sub}</div>}
             </div>
-            <span className={`font-display font-extrabold ${tone}`}>{right}</span>
+            <span className={`money shrink-0 font-display text-sm font-extrabold sm:text-base ${tone}`}>{right}</span>
           </Link>
-          <CallButton phone={m.phone} name={m.name} size={34} />
         </li>
       ))}
       {more > 0 && <li className="pt-2 text-center text-xs text-amber-900/55">+{more} — Excel</li>}

@@ -166,6 +166,36 @@ body {
   }
 }
 
+/* ---------- Mobile overflow guards ----------
+   Grid/flex children default to min-width:auto, so a long Tamil word, a big
+   ₹ figure or a native date picker could push a card wider than the phone and
+   make the whole page drag sideways. Let them shrink and wrap instead. */
+.grid > *,
+.card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 2.6rem;
+}
+/* Money figures never break mid-number; they scale down on small screens. */
+.money {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+.app-column {
+  overflow-x: clip;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

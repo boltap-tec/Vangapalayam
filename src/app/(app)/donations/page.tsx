@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { HeartHandshake, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
-import { CallButton } from "@/components/CallButton";
+import { WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { donationMessage, whatsappUrl, openExternal } from "@/lib/data";
@@ -53,23 +53,24 @@ export default function DonationsPage() {
       ) : (
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid gap-3 md:grid-cols-2">
           {rows.map((d) => (
-            <motion.div key={d.id} variants={fadeUp} className="card flex items-center gap-3 p-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-400 to-maroon-600 text-white shadow">
-                <HeartHandshake size={22} />
-              </div>
-              <div className="min-w-0 flex-1">
+            <motion.div key={d.id} variants={fadeUp} className="card flex items-center gap-2.5 p-3 sm:gap-3 sm:p-4">
+              <WithCall phone={d.phone} name={d.name} size={48}>
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-400 to-maroon-600 text-white shadow">
+                  <HeartHandshake size={22} />
+                </div>
+              </WithCall>
+              <div className="min-w-0 flex-1 pl-1">
                 <div className="truncate font-bold text-maroon-900">{d.name}</div>
                 <div className="text-xs text-amber-900/55">#{d.receipt_no} · {fmtDate(d.paid_on)} · {d.mode}</div>
               </div>
-              <div className="font-display text-lg font-extrabold text-emerald-700">{rupees(d.amount)}</div>
-              <CallButton phone={d.phone} name={d.name} size={36} />
+              <div className="money shrink-0 font-display text-base font-extrabold text-emerald-700 sm:text-lg">{rupees(d.amount)}</div>
               {d.phone && (
-                <a href={whatsappUrl(d.phone, donationMessage(d))} target="_blank" className="rounded-full p-2 text-emerald-600 hover:bg-emerald-50" aria-label="whatsapp">
+                <a href={whatsappUrl(d.phone, donationMessage(d))} target="_blank" className="shrink-0 rounded-full p-1.5 text-emerald-600 hover:bg-emerald-50" aria-label="whatsapp">
                   <MessageCircle size={18} />
                 </a>
               )}
               {profile?.role === "super" && (
-                <button onClick={() => remove(d)} className="rounded-full p-2 text-red-600 hover:bg-red-50" aria-label="delete">
+                <button onClick={() => remove(d)} className="shrink-0 rounded-full p-1.5 text-red-600 hover:bg-red-50" aria-label="delete">
                   <Trash2 size={16} />
                 </button>
               )}

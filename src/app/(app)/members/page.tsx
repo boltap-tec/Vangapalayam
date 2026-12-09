@@ -7,8 +7,7 @@ import { motion } from "framer-motion";
 import { Search, UserPlus, CheckCircle2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
-import { CallButton } from "@/components/CallButton";
-import { Avatar } from "@/components/Avatar";
+import { AvatarCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { exportFile, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
@@ -167,7 +166,7 @@ function Members() {
           options={[
             { value: "all", label: t("all") },
             { value: "pending", label: t("pending") },
-            { value: "paid", label: t("paid") },
+            { value: "paid", label: t("fullyPaid") },
             { value: "old", label: "🕰️ " + t("oldTax") },
           ]}
         />}
@@ -181,8 +180,8 @@ function Members() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.slice(0, limit).map((m, i) => (
             <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }} className="card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-lg">
-              <Link href={`/members/${m.id}`} onClick={rememberScroll} className="flex min-w-0 flex-1 items-center gap-3">
-                <Avatar name={m.name} path={m.photo_path} size={54} />
+              <AvatarCall name={m.name} path={m.photo_path} phone={m.phone} size={54} href={`/members/${m.id}`} onClick={rememberScroll} />
+              <Link href={`/members/${m.id}`} onClick={rememberScroll} className="flex min-w-0 flex-1 items-center gap-3 pl-1">
                 <div className="min-w-0 flex-1">
                   <div className="line-clamp-2 font-bold leading-snug text-maroon-900">{m.name}</div>
                   <div className="truncate text-xs text-amber-900/55">
@@ -190,25 +189,33 @@ function Members() {
                   </div>
                   {staff && m.new_tax !== undefined && (
                     <div className="mt-1 flex flex-wrap gap-1">
-                      {Number(m.new_pending) > 0 ? (
-                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
-                          {t("pending")} {rupees(m.new_pending)}
+                      {Number(m.new_pending) <= 0 ? (
+                        <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                          <CheckCircle2 size={12} /> {t("fullyPaid")}
+                        </span>
+                      ) : Number(m.new_paid) > 0 ? (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-300">
+                          ⏳ {t("partPaid")}
                         </span>
                       ) : (
-                        <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                          <CheckCircle2 size={12} /> {t("paid")}
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
+                          ⛔ {t("notPaid")}
+                        </span>
+                      )}
+                      {Number(m.new_pending) > 0 && (
+                        <span className="whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
+                          {t("pending")} {rupees(m.new_pending)}
                         </span>
                       )}
                       {Number(m.old_tax) > 0 && (
                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${Number(m.old_pending) > 0 ? "bg-amber-50 text-amber-800 ring-amber-300" : "bg-emerald-50 text-emerald-700 ring-emerald-200"}`}>
-                          🕰️ {Number(m.old_pending) > 0 ? rupees(m.old_pending) : t("paid")}
+                          🕰️ {t("oldTax")}: {Number(m.old_pending) <= 0 ? t("fullyPaid") : `${t("pending")} ${rupees(m.old_pending)}`}
                         </span>
                       )}
                     </div>
                   )}
                 </div>
               </Link>
-              <CallButton phone={m.phone} name={m.name} size={44} />
             </motion.div>
           ))}
         </div>

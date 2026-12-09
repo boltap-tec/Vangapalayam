@@ -2,12 +2,13 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { playBell, playCelebration, playError, primeAudio } from "@/lib/sound";
 import { Banknote, CheckCircle2, CreditCard, MessageCircle, MessageSquareText, QrCode, Search, X, Plus, AlertCircle } from "lucide-react";
 import { useApp } from "@/components/Providers";
-import { CallButton } from "@/components/CallButton";
+import { AvatarCall } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
-import { ListSkeleton, PageHeader, Segmented } from "@/components/ui";
+import { CountUp, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal, openSms, receiptSms, smsUrl } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
@@ -41,7 +42,7 @@ function Collect() {
   const [remarks, setRemarks] = useState("");
   const [busy, setBusy] = useState(false);
   const [book, setBook] = useState<Book>(sp.get("book") === "old" ? "old" : "new");
-  const [done, setDone] = useState<{ m: MemberSummary; p: PaymentDetail; book: Book } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
   useEffect(() => {
     if (profile && !canCollect(profile.role)) router.replace("/");
@@ -109,6 +110,7 @@ function Collect() {
 
   async function save() {
     if (!member || !amt || !receiptNo || dupe || !profile) return;
+    primeAudio(); // unlock sound while we still have the tap
     setBusy(true);
     const { data, error } = await supabase()
       .from(BOOK_TABLE[book])
@@ -125,6 +127,7 @@ function Collect() {
       .single();
     if (error) {
       setBusy(false);
+      playError();
       return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
     }
     const [{ data: fresh }, all] = await Promise.all([
@@ -133,7 +136,12 @@ function Collect() {
     ]);
     setBusy(false);
     const p = all.find((x) => x.id === data.id)!;
-    setDone({ m: fresh as MemberSummary, p, book });
+    const f = fresh as MemberSummary;
+    const left = Number(book === "old" ? f.old_pending : f.new_pending);
+    const cleared = pendingNow > 0 && left <= 0;
+    setDone({ m: f, p, book, cleared });
+    if (cleared) playCelebration();
+    else playBell();
     setMembers((ms) => ms?.map((x) => (x.id === member.id ? (fresh as MemberSummary) : x)) || null);
   }
 
@@ -207,15 +215,14 @@ function Collect() {
           <AnimatePresence mode="wait">
             {member ? (
               <motion.div key="sel" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-saffron-50 to-amber-50 p-3 ring-2 ring-saffron-300">
-                <Avatar name={member.name} path={member.photo_path} size={56} />
-                <div className="min-w-0 flex-1">
+                <AvatarCall name={member.name} path={member.photo_path} phone={member.phone} size={56} />
+                <div className="min-w-0 flex-1 pl-1">
                   <div className="truncate text-lg font-bold text-maroon-900">{member.name}</div>
                   <div className="text-xs text-amber-900/60">{member.ref_number}{member.ref_name ? ` · ${member.ref_name}` : ""}</div>
                   <div className="mt-0.5 text-sm">
                     {isOld ? t("oldPending") : t("newPending")}: <b className={pendingNow > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(pendingNow)}</b>
                   </div>
                 </div>
-                <CallButton phone={member.phone} name={member.name} />
                 <button onClick={() => setMember(null)} className="rounded-full p-2 hover:bg-white" aria-label="change">
                   <X size={20} />
                 </button>
@@ -330,32 +337,76 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function SuccessOverlay({ done, onWa, onNew }: { done: { m: MemberSummary; p: PaymentDetail; book: Book } | null; onWa: () => void; onNew: () => void }) {
+type Done = { m: MemberSummary; p: PaymentDetail; book: Book; cleared: boolean };
+
+const PETALS = ["🌼", "🌸", "✨", "🌺"];
+
+function SuccessOverlay({ done, onWa, onNew }: { done: Done | null; onWa: () => void; onNew: () => void }) {
   const { t } = useApp();
+  const still = useReducedMotion();
+  const petals = still ? 0 : done?.cleared ? 32 : 18;
   return (
     <AnimatePresence>
       {done && (
-        <motion.div className="fixed inset-0 z-[95] flex items-center justify-center bg-maroon-900/70 p-5 backdrop-blur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          {/* petals */}
-          {Array.from({ length: 18 }).map((_, i) => (
+        <motion.div className="fixed inset-0 z-[95] flex items-center justify-center overflow-hidden bg-maroon-900/70 p-5 backdrop-blur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          {/* falling petals (more when the member is now fully paid) */}
+          {Array.from({ length: petals }).map((_, i) => (
             <motion.span
               key={i}
               className="pointer-events-none absolute top-0 text-2xl"
               style={{ left: `${(i * 37) % 100}%` }}
               initial={{ y: -40, opacity: 0, rotate: 0 }}
-              animate={{ y: "100vh", opacity: [0, 1, 1, 0], rotate: 360 }}
-              transition={{ duration: 2.6 + (i % 5) * 0.4, delay: (i % 6) * 0.15, ease: "easeIn" }}
+              animate={{ y: "100vh", opacity: [0, 1, 1, 0], rotate: i % 2 ? 360 : -360, x: [0, i % 2 ? 24 : -24, 0] }}
+              transition={{ duration: 2.6 + (i % 5) * 0.4, delay: (i % 8) * 0.12, ease: "easeIn" }}
             >
-              {i % 3 === 0 ? "🌼" : i % 3 === 1 ? "🌸" : "✨"}
+              {PETALS[i % (done.cleared ? 4 : 3)]}
             </motion.span>
           ))}
           <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", damping: 15 }} className="relative w-full max-w-sm rounded-3xl bg-cream p-6 text-center shadow-2xl">
-            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.15, type: "spring", damping: 10 }} className="mx-auto -mt-16 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-xl ring-8 ring-cream">
-              <CheckCircle2 size={52} />
-            </motion.div>
+            <div className="relative mx-auto -mt-16 h-24 w-24">
+              {/* gold ripples, like the bell's sound spreading */}
+              {!still &&
+                [0, 0.35, 0.7].map((d) => (
+                  <motion.span
+                    key={d}
+                    className="absolute inset-0 rounded-full border-4 border-gold-400"
+                    initial={{ scale: 1, opacity: 0.8 }}
+                    animate={{ scale: 2.1, opacity: 0 }}
+                    transition={{ duration: 1.4, delay: 0.2 + d, ease: "easeOut" }}
+                  />
+                ))}
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ delay: 0.1, type: "spring", damping: 10 }}
+                className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-xl ring-8 ring-cream"
+              >
+                {/* tick that draws itself */}
+                <svg viewBox="0 0 52 52" className="h-14 w-14" fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round">
+                  <motion.path
+                    d="M14 27 L23 36 L39 18"
+                    initial={{ pathLength: still ? 1 : 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ delay: 0.35, duration: 0.45, ease: "easeOut" }}
+                  />
+                </svg>
+              </motion.div>
+            </div>
             <h3 className="mt-3 font-display text-2xl font-extrabold text-maroon-800">{t("receiptSaved")}</h3>
             <p className="mt-1 text-amber-900/70">{done.book === "old" ? t("oldBook") : t("newBook")} #{done.p.receipt_no} · {done.m.name}</p>
-            <div className="my-4 font-display text-4xl font-extrabold text-emerald-700">{rupees(done.p.amount)}</div>
+            <div className="my-4 font-display text-4xl font-extrabold text-emerald-700">
+              <CountUp value={Number(done.p.amount)} />
+            </div>
+            {done.cleared && (
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: [0.6, 1.08, 1], opacity: 1 }}
+                transition={{ delay: 0.6, duration: 0.6 }}
+                className="mx-auto -mt-1 mb-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-gold-300 to-saffron-400 px-4 py-1.5 text-sm font-extrabold text-maroon-900 shadow-lg shadow-saffron-500/40"
+              >
+                🎉 {t("fullyPaid")}
+              </motion.div>
+            )}
             <div className="mb-5 space-y-1 rounded-2xl bg-amber-50 p-3 text-sm">
               <div>
                 {t("newPending")}: <b className={Number(done.m.new_pending) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(done.m.new_pending)}</b>

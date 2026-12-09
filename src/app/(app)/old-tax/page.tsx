@@ -8,7 +8,7 @@ import { History, IndianRupee, Pencil, Search } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Avatar } from "@/components/Avatar";
-import { CallButton } from "@/components/CallButton";
+import { AvatarCall, CallButton, WithCall } from "@/components/CallButton";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { CountUp, Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { exportFile, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
@@ -227,8 +227,8 @@ export default function OldTaxPage() {
             <div className="space-y-2 md:hidden">
               {list.map((m) => (
                 <div key={m.id} className="card flex items-center gap-3 p-3">
-                  <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <Avatar name={m.name} path={m.photo_path} size={46} />
+                  <AvatarCall name={m.name} path={m.photo_path} phone={m.phone} size={48} href={`/members/${m.id}`} />
+                  <Link href={`/members/${m.id}`} className="flex min-w-0 flex-1 items-center gap-2 pl-1">
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-2 font-bold leading-snug text-maroon-900">{m.name}</div>
                       <div className="truncate text-xs text-amber-900/55">{m.ref_number} · {m.kulam_name}</div>
@@ -239,7 +239,6 @@ export default function OldTaxPage() {
                     </div>
                     <PendingPill v={Number(m.old_pending)} />
                   </Link>
-                  <CallButton phone={m.phone} name={m.name} size={40} />
                 </div>
               ))}
             </div>
@@ -251,16 +250,17 @@ export default function OldTaxPage() {
         <div className="space-y-2">
           {recList.map((r) => (
             <div key={r.id} className="card flex items-center gap-3 border-l-4 border-amber-400 p-3.5">
-              <History size={20} className="shrink-0 text-amber-600" />
-              <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1">
+              <WithCall phone={r.member_phone} name={r.member_name} size={40}>
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-700"><History size={20} /></span>
+              </WithCall>
+              <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1 pl-1">
                 <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
                 <div className="truncate text-xs text-amber-900/55">
                   #{r.receipt_no} · {fmtDate(r.paid_on)} · {r.kulam_name} · {r.mode}
                   {r.collector_name ? ` · ${r.collector_name}` : ""}
                 </div>
               </Link>
-              <div className="font-display text-lg font-extrabold text-amber-700">{rupees(r.amount)}</div>
-              <CallButton phone={r.member_phone} name={r.member_name} size={34} />
+              <div className="money shrink-0 font-display text-base font-extrabold text-amber-700 sm:text-lg">{rupees(r.amount)}</div>
               {role === "super" && (
                 <button onClick={() => setEdit(r)} className="rounded-full p-2 text-maroon-700 hover:bg-amber-100" aria-label="edit">
                   <Pencil size={18} />

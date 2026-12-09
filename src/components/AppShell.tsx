@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
+      <div className="app-column min-w-0 flex-1">
         {/* Top bar (mobile) */}
         <header className="no-print sticky top-0 z-40 temple-gradient text-white shadow-lg md:hidden">
           <div className="flex items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">

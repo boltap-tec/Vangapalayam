@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
-import { CallButton } from "@/components/CallButton";
+import { CallButton, WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { exportFile, type ExportKind, loadPayments, type Book } from "@/lib/data";
@@ -192,18 +192,19 @@ function Receipts() {
           <div className="space-y-2 md:hidden">
             {list.slice(0, limit).map((r) => (
               <div key={r.id} className="card flex items-center gap-3 p-3.5">
-                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-100 to-amber-50 text-maroon-800">
-                  <span className="text-[9px] font-semibold">#</span>
-                  <span className="-mt-1 text-sm font-extrabold">{r.receipt_no}</span>
-                </div>
-                <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1">
+                <WithCall phone={r.member_phone} name={r.member_name} size={48}>
+                  <div className="flex h-12 w-12 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-100 to-amber-50 text-maroon-800">
+                    <span className="text-[9px] font-semibold">#</span>
+                    <span className="-mt-1 text-sm font-extrabold">{r.receipt_no}</span>
+                  </div>
+                </WithCall>
+                <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1 pl-1">
                   <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
                   <div className="truncate text-xs text-amber-900/55">{fmtDate(r.paid_on)} · {r.ref_number} · {r.mode}</div>
                 </Link>
-                <div className="font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
-                <CallButton phone={r.member_phone} name={r.member_name} size={36} />
+                <div className="money shrink-0 font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
                 {profile?.role === "super" && (
-                  <button onClick={() => setEdit(r)} className="p-1.5 text-maroon-700" aria-label="edit"><Pencil size={16} /></button>
+                  <button onClick={() => setEdit(r)} className="shrink-0 p-1.5 text-maroon-700" aria-label="edit"><Pencil size={16} /></button>
                 )}
               </div>
             ))}
@@ -261,9 +262,9 @@ function Receipts() {
 
 function Sum({ icon, label, value, strong }: { icon: React.ReactNode; label: string; value: number; strong?: boolean }) {
   return (
-    <div className={`rounded-2xl p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
+    <div className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
       <div className={`flex items-center gap-1.5 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>{icon} {label}</div>
-      <div className={`font-display text-xl font-extrabold ${strong ? "text-gold-300" : "text-maroon-900"}`}>{rupees(value)}</div>
+      <div className={`money font-display text-base font-extrabold sm:text-xl ${strong ? "text-gold-300" : "text-maroon-900"}`}>{rupees(value)}</div>
     </div>
   );
 }

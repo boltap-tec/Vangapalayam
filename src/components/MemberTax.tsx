@@ -60,7 +60,7 @@ export function MemberHero({
   }
 
   return (
-    <div className="temple-gradient relative overflow-hidden rounded-3xl p-6 text-white shadow-xl">
+    <div className="temple-gradient relative overflow-hidden rounded-3xl p-4 text-white shadow-xl sm:p-6">
       <div
         className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-20"
         style={{ background: "repeating-conic-gradient(rgba(252,211,77,0.7) 0deg 6deg, transparent 6deg 18deg)" }}
@@ -96,7 +96,7 @@ export function MemberHero({
         </div>
         <div className="min-w-0 flex-1">
           <div className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-gold-300">{m.ref_number} · {m.kulam_name}</div>
-          <h2 className="mt-1 font-display text-3xl font-extrabold">{m.name}</h2>
+          <h2 className="mt-1 font-display text-2xl font-extrabold sm:text-3xl">{m.name}</h2>
           {m.ref_name && <p className="text-white/75">{m.ref_name}</p>}
           {m.phone && (
             <a
@@ -114,7 +114,7 @@ export function MemberHero({
       {/* New (current) tax ledger */}
       <div className="relative mt-6 rounded-2xl bg-white/5 p-3 ring-1 ring-white/15">
         <div className="mb-2 text-left text-xs font-bold tracking-wide text-gold-300">🪔 {t("newTax")}</div>
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
           <Stat label={t("newTax")} value={Number(m.new_tax)} />
           <Stat label={t("paid")} value={Number(m.new_paid)} />
           <Stat label={t("pending")} value={Number(m.new_pending)} highlight />
@@ -131,7 +131,7 @@ export function MemberHero({
       {hasOld && (
         <div className="relative mt-3 rounded-2xl border border-dashed border-amber-300/60 bg-amber-950/20 p-3">
           <div className="mb-2 text-left text-xs font-bold tracking-wide text-amber-200">🕰️ {t("oldTaxBook")}</div>
-          <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
             <Stat label={t("oldTax")} value={Number(m.old_tax)} />
             <Stat label={t("paid")} value={Number(m.old_paid)} />
             <Stat label={t("pending")} value={Number(m.old_pending)} old />
@@ -145,9 +145,9 @@ export function MemberHero({
 function Stat({ label, value, highlight, old }: { label: string; value: number; highlight?: boolean; old?: boolean }) {
   const hi = highlight || old;
   return (
-    <div className={`rounded-2xl p-3 ${highlight ? "bg-gold-400 text-maroon-900" : old ? "bg-amber-200 text-amber-950" : "bg-white/10"}`}>
+    <div className={`rounded-2xl px-1.5 py-2.5 sm:p-3 ${highlight ? "bg-gold-400 text-maroon-900" : old ? "bg-amber-200 text-amber-950" : "bg-white/10"}`}>
       <div className={`text-[11px] ${hi ? "text-maroon-800" : "text-white/70"}`}>{label}</div>
-      <div className="font-display text-lg font-extrabold sm:text-xl">
+      <div className="money font-display text-[13px] font-extrabold sm:text-xl">
         <CountUp value={value} />
       </div>
     </div>
