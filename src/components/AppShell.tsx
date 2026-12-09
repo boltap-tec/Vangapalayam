@@ -28,6 +28,7 @@ import type { DictKey } from "@/lib/i18n";
 import { PasswordPrompt } from "./PasswordPrompt";
 import { Ticker } from "./Ticker";
 import { NoticeBell, NoticeCenter } from "./Notices";
+import { DesignerCredit } from "@/components/DesignerCredit";
 import { supabase } from "@/lib/supabase";
 import { seenKey } from "@/lib/board";
 
@@ -207,7 +208,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </motion.div>
           </AnimatePresence>
-          <p className="no-print mt-10 text-center text-[10px] tracking-wide text-amber-900/35">Designed by Arul.M</p>
+          <DesignerCredit className="mt-10" />
         </main>
 
         {/* Bottom nav (mobile) */}

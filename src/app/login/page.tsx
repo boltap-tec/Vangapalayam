@@ -7,6 +7,7 @@ import { supabase, isConfigured } from "@/lib/supabase";
 import { normalizePhone, phoneToEmail, toSecret } from "@/lib/auth-utils";
 import { useApp } from "@/components/Providers";
 import { Ticker } from "@/components/Ticker";
+import { DesignerCredit } from "@/components/DesignerCredit";
 import { isApp } from "@/lib/data";
 
 /** Short device label for the login history, e.g. "Android app", "Chrome · Windows". */
@@ -140,7 +141,7 @@ export default function LoginPage() {
       </motion.form>
       <div className="mt-auto py-6 text-center">
         <p className="text-xs text-amber-900/40">ஓம் ஸ்ரீ பகவதி அம்மன் துணை</p>
-        <p className="mt-1 text-[10px] tracking-wide text-amber-900/35">Designed by Arul.M</p>
+        <DesignerCredit className="mt-3" />
       </div>
     </div>
   );
