@@ -24,7 +24,7 @@ interface AuditRow {
   done_at: string;
 }
 
-type Kind = "all" | "payments" | "old_payments" | "members" | "profiles" | "donations" | "announcements" | "contacts";
+type Kind = "all" | "payments" | "old_payments" | "members" | "profiles" | "donations" | "announcements" | "contacts" | "questions" | "replies";
 type Act = "changes" | "UPDATE" | "DELETE" | "INSERT";
 
 const TABLE: Record<string, [string, string, string]> = {
@@ -35,6 +35,8 @@ const TABLE: Record<string, [string, string, string]> = {
   donations: ["🙏", "நன்கொடை", "Donation"],
   announcements: ["📢", "அறிவிப்பு", "Notice"],
   contacts: ["📇", "தொடர்பு", "Contact"],
+  questions: ["💬", "ஊர் கேள்வி", "Question"],
+  replies: ["↩️", "பதில்", "Reply"],
   kulams: ["🏛️", "குலம்", "Kulam"],
   settings: ["⚙️", "அமைப்பு", "Setting"],
 };
@@ -68,8 +70,15 @@ const FIELD: Record<string, [string, string]> = {
   pinned: ["பின்", "Pinned"],
   reports: ["தவறு புகார்", "Wrong-number reports"],
   added_by_name: ["சேர்த்தவர்", "Added by"],
+  topic: ["வகை", "Topic"],
+  status: ["நிலை", "Status"],
+  hidden: ["மறைக்கப்பட்டது", "Hidden"],
+  hidden_reason: ["மறைத்த காரணம்", "Hidden reason"],
+  official: ["அதிகாரப்பூர்வ பதில்", "Official answer"],
+  private: ["குழுவிற்கு மட்டும்", "Committee only"],
+  author_name: ["எழுதியவர்", "Written by"],
 };
-const HIDDEN = new Set(["id", "created_at", "updated_at", "legacy_id", "collected_by", "user_id", "created_by", "added_by"]);
+const HIDDEN = new Set(["id", "created_at", "updated_at", "legacy_id", "collected_by", "user_id", "created_by", "added_by", "author", "author_kulam", "metoo", "reply_count", "last_activity", "edited_at", "question_id", "is_committee"]);
 const RESTORABLE = new Set(["payments", "old_payments", "members", "donations", "contacts"]);
 const PAGE = 150;
 
@@ -164,6 +173,8 @@ export default function HistoryPage() {
     if (r.table_name === "members") return `${d.name || ""} (${d.ref_number || ""})`;
     if (r.table_name === "profiles") return `${d.display_name || ""} · ${d.phone || ""}`;
     if (r.table_name === "donations") return `#${d.receipt_no} · ${d.name || ""}`;
+    if (r.table_name === "questions") return `💬 ${d.title || ""} · ${d.author_name || ""}`;
+    if (r.table_name === "replies") return `↩️ ${String(d.body || "").slice(0, 60)} · ${d.author_name || ""}`;
     if (r.table_name === "contacts") return `📇 ${d.name || ""} · ${d.phone || ""}`;
     return String(d.title || d.name || d.key || r.row_id || "");
   };
@@ -184,7 +195,7 @@ export default function HistoryPage() {
     fetchPage(0).then(setRows);
   }
 
-  const kinds: Kind[] = ["all", "payments", "old_payments", "members", "profiles", "donations", "announcements", "contacts"];
+  const kinds: Kind[] = ["all", "payments", "old_payments", "members", "profiles", "donations", "announcements", "contacts", "questions", "replies"];
 
   return (
     <>

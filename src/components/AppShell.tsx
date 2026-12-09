@@ -19,7 +19,7 @@ import {
   BarChart3,
   Megaphone,
   History,
-  ScrollText, BookUser } from "lucide-react";
+  ScrollText, BookUser, MessagesSquare } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useApp } from "./Providers";
 import { Avatar } from "./Avatar";
@@ -28,12 +28,15 @@ import type { DictKey } from "@/lib/i18n";
 import { PasswordPrompt } from "./PasswordPrompt";
 import { Ticker } from "./Ticker";
 import { NoticeBell, NoticeCenter } from "./Notices";
+import { supabase } from "@/lib/supabase";
+import { seenKey } from "@/lib/board";
 
 interface NavItem {
   href: string;
   key: DictKey;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   show: boolean;
+  badge?: number;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -47,6 +50,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
+  // New replies to my questions since I last opened the questions board.
+  const [boardNew, setBoardNew] = useState(0);
+  const uid = profile?.user_id;
+  useEffect(() => {
+    if (!uid) return;
+    const check = () => {
+      const seen = Number(localStorage.getItem(seenKey(uid)) || 0);
+      supabase()
+        .from("replies")
+        .select("id, questions!inner(author)", { count: "exact", head: true })
+        .eq("questions.author", uid)
+        .neq("author", uid)
+        .gt("created_at", new Date(seen).toISOString())
+        .then(({ count, error }) => setBoardNew(error ? 0 : count || 0));
+    };
+    check();
+    const reset = () => setBoardNew(0);
+    window.addEventListener("vg-board-seen", reset);
+    const timer = setInterval(check, 120_000);
+    return () => {
+      window.removeEventListener("vg-board-seen", reset);
+      clearInterval(timer);
+    };
+  }, [uid, pathname]);
   const role = profile?.role ?? "member";
   const staff = isStaff(role);
 
@@ -59,6 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/reports", key: "reports", icon: BarChart3, show: staff },
     { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || (role === "viewer" && !scopedKulams(profile)) },
+    { href: "/questions", key: "questions", icon: MessagesSquare, show: true, badge: boardNew },
     { href: "/contacts", key: "contacts", icon: BookUser, show: true },
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
     { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
@@ -107,6 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold ${active ? "text-gold-300" : "text-white/85 hover:text-white"}`}>
                   <n.icon size={20} />
                   {t(n.key)}
+                  {!!n.badge && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">{n.badge}</span>}
                 </span>
               </Link>
             );
@@ -201,7 +230,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
             {staff && (
               <button onClick={() => setMoreOpen(true)} className="flex w-16 flex-col items-center py-1.5 text-amber-900/60">
-                <Menu size={22} />
+                <span className="relative">
+                  <Menu size={22} />
+                  {nav.some((n) => n.badge && !bottom.includes(n)) && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+                </span>
                 <span className="mt-0.5 text-[11px] font-semibold">More</span>
               </button>
             )}
@@ -234,7 +266,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       onClick={() => setMoreOpen(false)}
                       className={`flex flex-col items-center gap-2 rounded-2xl p-4 text-center text-sm font-semibold ${isActive(n.href) ? "bg-maroon-600 text-white" : "bg-white text-maroon-800 shadow-sm"}`}
                     >
-                      <n.icon size={24} />
+                      <span className="relative">
+                        <n.icon size={24} />
+                        {!!n.badge && <span className="absolute -right-3 -top-2 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{n.badge}</span>}
+                      </span>
                       {t(n.key)}
                     </Link>
                   ))}
@@ -258,7 +293,10 @@ function BottomLink({ n, active, label }: { n: NavItem; active: boolean; label: 
   return (
     <Link href={n.href} className="relative flex w-16 flex-col items-center py-1.5">
       {active && <motion.span layoutId="bottom-active" className="absolute -top-1.5 h-1 w-8 rounded-full bg-saffron-500" />}
-      <n.icon size={22} className={active ? "text-maroon-700" : "text-amber-900/50"} />
+      <span className="relative">
+        <n.icon size={22} className={active ? "text-maroon-700" : "text-amber-900/50"} />
+        {!!n.badge && <span className="absolute -right-2.5 -top-1.5 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{n.badge}</span>}
+      </span>
       <span className={`mt-0.5 text-[11px] font-semibold ${active ? "text-maroon-700" : "text-amber-900/60"}`}>{label}</span>
     </Link>
   );
