@@ -37,6 +37,8 @@ interface NavItem {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   show: boolean;
   badge?: number;
+  /** Shorter label for the phone's bottom bar. */
+  short?: DictKey;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -86,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/reports", key: "reports", icon: BarChart3, show: staff },
     { href: "/old-tax", key: "oldTaxBook", icon: History, show: staff },
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || (role === "viewer" && !scopedKulams(profile)) },
-    { href: "/questions", key: "questions", icon: MessagesSquare, show: true, badge: boardNew },
+    { href: "/questions", key: "questions", short: "questionsShort", icon: MessagesSquare, show: true, badge: boardNew },
     { href: "/contacts", key: "contacts", icon: BookUser, show: true },
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
     { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
@@ -212,7 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-amber-200/70 bg-white/95 backdrop-blur md:hidden">
           <div className="relative flex items-end justify-around px-2 pt-1.5">
             {bottom.slice(0, 2).map((n) => (
-              <BottomLink key={n.href} n={n} active={isActive(n.href)} label={t(n.key)} />
+              <BottomLink key={n.href} n={n} active={isActive(n.href)} label={t(n.short ?? n.key)} />
             ))}
             {canCollect(role) && (
               <Link href="/collect" className="-mt-7 flex flex-col items-center" aria-label={t("collect")}>
@@ -226,7 +228,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )}
             {bottom.slice(2).map((n) => (
-              <BottomLink key={n.href} n={n} active={isActive(n.href)} label={t(n.key)} />
+              <BottomLink key={n.href} n={n} active={isActive(n.href)} label={t(n.short ?? n.key)} />
             ))}
             {staff && (
               <button onClick={() => setMoreOpen(true)} className="flex w-16 flex-col items-center py-1.5 text-amber-900/60">

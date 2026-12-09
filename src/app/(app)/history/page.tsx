@@ -35,7 +35,7 @@ const TABLE: Record<string, [string, string, string]> = {
   donations: ["🙏", "நன்கொடை", "Donation"],
   announcements: ["📢", "அறிவிப்பு", "Notice"],
   contacts: ["📇", "தொடர்பு", "Contact"],
-  questions: ["💬", "ஊர் கேள்வி", "Question"],
+  questions: ["💬", "கேள்வி / பிரச்சனை", "Question / problem"],
   replies: ["↩️", "பதில்", "Reply"],
   kulams: ["🏛️", "குலம்", "Kulam"],
   settings: ["⚙️", "அமைப்பு", "Setting"],

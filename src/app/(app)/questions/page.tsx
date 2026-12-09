@@ -95,8 +95,8 @@ export default function QuestionsPage() {
   return (
     <>
       <PageHeader
-        title={`💬 ${L("ஊர் கேள்விகள்", "Village questions")}`}
-        subtitle={L("கோவில் & ஊர் பற்றி கேளுங்கள், பதில் சொல்லுங்கள்", "Ask and answer about our temple & village")}
+        title={`💬 ${L("கேள்விகள் & பிரச்சனைகள்", "Questions & Problems")}`}
+        subtitle={L("கோவில் & ஊர் பற்றிய கேள்விகளும் பிரச்சனைகளும் — கேளுங்கள், பதில் சொல்லுங்கள்", "Questions and problems about our temple & village — ask and answer")}
         actions={
           !missing && (
             <button className="btn btn-primary" onClick={ask} disabled={!!muted}>
@@ -116,7 +116,7 @@ export default function QuestionsPage() {
         <ListSkeleton />
       ) : missing ? (
         <div className="card p-5 text-sm text-amber-900/80">
-          💬 {L("ஊர் கேள்விகள் பகுதி இன்னும் இயக்கப்படவில்லை.", "Village questions are not switched on yet.")}{" "}
+          💬 {L("கேள்விகள் & பிரச்சனைகள் பகுதி இன்னும் இயக்கப்படவில்லை.", "Questions & Problems is not switched on yet.")}{" "}
           {boss && L("Supabase SQL Editor-இல் supabase/questions.sql ஐ ஒருமுறை இயக்கவும்.", "Run supabase/questions.sql once in the Supabase SQL Editor.")}
         </div>
       ) : (

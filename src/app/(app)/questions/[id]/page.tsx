@@ -63,7 +63,7 @@ export default function QuestionPage() {
   if (qn === null)
     return (
       <>
-        <BackLink href="/questions" label={L("ஊர் கேள்விகள்", "Village questions")} />
+        <BackLink href="/questions" label={L("கேள்விகள் & பிரச்சனைகள்", "Questions & Problems")} />
         <div className="card mt-4 p-6 text-center text-amber-900/70">{L("இந்தக் கேள்வி கிடைக்கவில்லை.", "This question was not found.")}</div>
       </>
     );
@@ -147,7 +147,7 @@ export default function QuestionPage() {
 
   return (
     <>
-      <BackLink href="/questions" label={L("ஊர் கேள்விகள்", "Village questions")} />
+      <BackLink href="/questions" label={L("கேள்விகள் & பிரச்சனைகள்", "Questions & Problems")} />
 
       {/* Question */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`card mt-3 p-5 ${q.hidden ? "border-l-4 border-red-400" : q.private ? "border-l-4 border-maroon-400" : ""}`}>

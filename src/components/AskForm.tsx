@@ -20,7 +20,7 @@ export function RulesModal({ open, onAgree, onClose }: { open: boolean; onAgree:
     ["🚩", "3 புகார்கள் வந்தால் பதிவு மறைக்கப்படும்", "3 reports hide a post until an admin checks it"],
   ];
   return (
-    <Modal open={open} onClose={onClose} title={L("ஊர் கேள்விகள் — விதிகள்", "Village questions — rules")}>
+    <Modal open={open} onClose={onClose} title={L("கேள்விகள் & பிரச்சனைகள் — விதிகள்", "Questions & Problems — rules")}>
       <ul className="space-y-2.5">
         {rules.map(([i, ta, en]) => (
           <li key={en} className="flex items-start gap-3 rounded-xl bg-white p-3 text-sm text-maroon-900 shadow-sm">
