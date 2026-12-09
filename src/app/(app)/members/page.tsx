@@ -15,7 +15,7 @@ import { makeMatcher } from "@/lib/search";
 import { rupees, todayStamp } from "@/lib/format";
 import { normalizePhone } from "@/lib/auth-utils";
 import { scopedKulams } from "@/lib/types";
-import { isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
+import { canCollect, isStaff, type DirectoryMember, type Kulam, type MemberSummary } from "@/lib/types";
 import { ShowMore } from "@/components/ShowMore";
 
 /** Staff get full rows with tax; members get directory rows (no tax). */
@@ -113,22 +113,42 @@ function Members() {
 
   const visibleKulams = kulams.filter((k) => members?.some((m) => m.kulam_id === k.id));
 
+  // Tax amounts go into the export only for people who handle money.
+  // Viewers and members get a plain contact list.
+  const withAmounts = canCollect(profile?.role);
+
+  /** Kulam-wise export of the current list: one section (PDF) / sheet (Excel) per kulam. */
   function doExport(kind: ExportKind) {
-    return exportFile(kind, `members-${todayStamp()}`, {
-      Members: list.filter((m) => m.new_tax !== undefined).map((m) => ({
-        Ref_Number: m.ref_number,
-        Name: m.name,
-        Ref_Name: m.ref_name,
-        Kulam: m.kulam_name,
-        Mobile: m.phone,
-        New_Tax: Number(m.new_tax),
-        New_Paid: Number(m.new_paid),
-        New_Pending: Number(m.new_pending),
-        Old_Tax: Number(m.old_tax),
-        Old_Paid: Number(m.old_paid),
-        Old_Pending: Number(m.old_pending),
-      })),
-    }, t("members"));
+    const order = new Map(kulams.map((k, i) => [k.id, i]));
+    const groups = new Map<number, { name: string; rows: Record<string, unknown>[] }>();
+    [...list]
+      .sort((a, b) => (order.get(a.kulam_id) ?? 999) - (order.get(b.kulam_id) ?? 999) || a.ref_number.localeCompare(b.ref_number, undefined, { numeric: true }))
+      .forEach((m) => {
+        const g = groups.get(m.kulam_id) || { name: m.kulam_name, rows: [] };
+        const row: Record<string, unknown> = { Ref_Number: m.ref_number, Name: m.name, Ref_Name: m.ref_name, Mobile: m.phone };
+        if (withAmounts) {
+          const has = m.new_tax !== undefined;
+          Object.assign(row, {
+            New_Tax: has ? Number(m.new_tax) : null,
+            New_Paid: has ? Number(m.new_paid) : null,
+            New_Pending: has ? Number(m.new_pending) : null,
+            Old_Tax: has ? Number(m.old_tax) : null,
+            Old_Paid: has ? Number(m.old_paid) : null,
+            Old_Pending: has ? Number(m.old_pending) : null,
+          });
+        }
+        g.rows.push(row);
+        groups.set(m.kulam_id, g);
+      });
+    const sheets: Record<string, Record<string, unknown>[]> = {};
+    groups.forEach((g) => {
+      // Excel sheet names: max 31 chars, no : \ / ? * [ ]
+      let key = g.name.replace(/[:\\/?*[\]]/g, " ").trim().slice(0, 31) || "Kulam";
+      while (sheets[key]) key = key.slice(0, 28) + " " + Object.keys(sheets).length;
+      sheets[key] = g.rows;
+    });
+    const kulamName = kulam ? kulams.find((k) => k.id === kulam)?.name : null;
+    return exportFile(kind, `members-${kulamName ? "kulam" : "kulam-wise"}-${todayStamp()}`, sheets, `${t("members")} · ${kulamName || t("kulamWise")}`);
   }
 
   return (
@@ -138,9 +158,7 @@ function Members() {
         subtitle={members ? `${list.length} / ${members.length}` : t("loading")}
         actions={
           <>
-            {staff && (
-              <ExportButtons onExport={doExport} />
-            )}
+            <ExportButtons onExport={doExport} />
             {(profile?.role === "super" || profile?.role === "admin") && (
               <button onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">
                 <UserPlus size={16} /> {t("addMember")}

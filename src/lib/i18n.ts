@@ -37,6 +37,7 @@ const dict = {
   soundTitle: ["மணி ஓசை & அதிர்வு", "Bell sound & vibration"],
   soundNote: ["ரசீது சேமித்ததும் கோவில் மணி ஒலிக்கும்; முழுவதும் செலுத்தியதும் இரட்டை மணி.", "A temple bell rings when a receipt is saved; a double bell when a member is fully paid."],
   soundTest: ["கேட்டுப் பார்", "Test"],
+  kulamWise: ["குலம் வாரியாக", "Kulam-wise"],
   fullyPaid: ["முழுவதும் செலுத்தப்பட்டது", "Fully paid"],
   partPaid: ["பகுதி செலுத்தப்பட்டது", "Partly paid"],
   notPaid: ["செலுத்தப்படவில்லை", "Not paid"],
