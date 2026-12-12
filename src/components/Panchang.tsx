@@ -328,10 +328,16 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
         <ArrowRight size={18} className="shrink-0 text-saffron-600" />
       </motion.div>
     </Link>
-    <Link href="/rasi" className="mt-2 flex items-center justify-between rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
-      <span>✨ {L("இன்றைய ராசி பலன் — 12 ராசிகள்", "Today's rasi palan — all 12 rasis")}</span>
-      <ArrowRight size={16} />
-    </Link>
+    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+      <Link href="/rasi" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
+        <span>✨ {L("இன்றைய ராசி பலன்", "Today's rasi palan")}</span>
+        <ArrowRight size={16} />
+      </Link>
+      <Link href="/life" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
+        <span>🕯️ {L("இறப்பு / பிறப்பு கணிப்பு", "Death / birth calculator")}</span>
+        <ArrowRight size={16} />
+      </Link>
+    </div>
     </div>
   );
 }
