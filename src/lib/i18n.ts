@@ -14,6 +14,7 @@ const dict = {
   contacts: ["முக்கிய தொடர்புகள்", "Useful Numbers"],
   calendar: ["தமிழ் நாள்காட்டி", "Tamil Calendar"],
   lifeEvents: ["பிறப்பு / இறப்பு", "Births & Deaths"],
+  rasiPalan: ["ராசி பலன்", "Rasi Palan"],
   questions: ["கேள்விகள் & பிரச்சனைகள்", "Questions & Problems"],
   questionsShort: ["கேள்வி / குறை", "Questions"],
   oldTaxBook: ["பழைய வரி பதிவேடு", "Old Tax Register"],

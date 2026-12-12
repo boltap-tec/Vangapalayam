@@ -246,6 +246,8 @@ export interface DayInfo {
   yoga: Span<number>[];
   karana: Span<number>[];
   moonRasi: number;
+  /** Moon's sign from sunrise to next sunrise, with the time each ends. */
+  moonSigns: Span<number>[];
   /** Rasi whose people have chandrashtamam today (moon in their 8th). */
   chandrashtamam: number;
   rahu: [Date, Date];
@@ -357,6 +359,7 @@ export function getDay(iso: string): DayInfo {
     yoga: spans(yogaAt, (t) => norm(sunLon(t) + moonLon(t)), 360 / 27, 14.2, rise, next),
     karana: spans(karanaAt, elong, 6, 12.2, rise, next),
     moonRasi,
+    moonSigns: spans((t) => Math.floor(moonLon(t) / 30), moonLon, 30, 13.2, rise, next),
     chandrashtamam: (moonRasi + 5) % 12,
     rahu: slot(RAHU[weekday]),
     yama: slot(YAMA[weekday]),

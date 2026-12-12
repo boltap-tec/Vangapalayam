@@ -83,9 +83,14 @@ export default function CalendarPage() {
         title={L("தமிழ் நாள்காட்டி", "Tamil Calendar")}
         subtitle={L("பஞ்சாங்கம் · விசேஷ நாட்கள் · நல்ல / கெட்ட நேரம்", "Panchangam · special days · good & bad times")}
         actions={
-          <Link href="/life" className="rounded-2xl bg-white px-3.5 py-2.5 text-sm font-bold text-maroon-700 shadow-sm">
-            🕯️ {L("பிறப்பு / இறப்பு", "Births & Deaths")}
-          </Link>
+          <>
+            <Link href="/rasi" className="rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-sm">
+              ✨ {L("ராசி பலன்", "Rasi palan")}
+            </Link>
+            <Link href="/life" className="rounded-2xl bg-white px-3.5 py-2.5 text-sm font-bold text-maroon-700 shadow-sm">
+              🕯️ {L("பிறப்பு / இறப்பு", "Births & Deaths")}
+            </Link>
+          </>
         }
       />
 

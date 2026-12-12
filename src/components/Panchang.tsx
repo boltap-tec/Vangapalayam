@@ -160,8 +160,11 @@ export function DaySheet({ d }: { d: DayInfo }) {
         <Row label={L("🚫 எமகண்டம்", "🚫 Yamagandam")} value={span(d.yama)} bad />
         <Row label={L("⏳ குளிகை", "⏳ Kuligai")} value={span(d.kuligai)} />
         <Row label={L("🧭 சூலம் / பரிகாரம்", "🧭 Soolam / remedy")} value={`${L(d.soolam.ta, d.soolam.en)} · ${L(d.soolam.remedyTa, d.soolam.remedyEn)}`} />
-        <Row label={L("🌘 சந்திராஷ்டமம்", "🌘 Chandrashtamam")} value={`${L(RASI[d.chandrashtamam][0], RASI[d.chandrashtamam][1])} ${L("ராசி", "rasi")}`} />
-        <Row label={L("🌙 சந்திரன் ராசி", "🌙 Moon sign")} value={L(RASI[d.moonRasi][0], RASI[d.moonRasi][1])} />
+        <Row
+          label={L("🌘 சந்திராஷ்டமம்", "🌘 Chandrashtamam")}
+          value={list(d.moonSigns.map((x) => ({ name: `${L(RASI[(x.value + 5) % 12][0], RASI[(x.value + 5) % 12][1])} ${L("ராசி", "rasi")}`, end: x.end })))}
+        />
+        <Row label={L("🌙 சந்திரன் ராசி", "🌙 Moon sign")} value={list(d.moonSigns.map((x) => ({ name: L(RASI[x.value][0], RASI[x.value][1]), end: x.end })))} />
       </dl>
       <GowriTable iso={d.iso} />
     </motion.div>
@@ -258,7 +261,8 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
   const t = d.tithi[0].value;
   const good = nextGood(d, now);
   return (
-    <Link href="/calendar" className={`block ${className}`}>
+    <div className={className}>
+    <Link href="/calendar" className="block">
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -291,5 +295,10 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
         <ArrowRight size={18} className="shrink-0 text-saffron-600" />
       </motion.div>
     </Link>
+    <Link href="/rasi" className="mt-2 flex items-center justify-between rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
+      <span>✨ {L("இன்றைய ராசி பலன் — 12 ராசிகள்", "Today's rasi palan — all 12 rasis")}</span>
+      <ArrowRight size={16} />
+    </Link>
+    </div>
   );
 }
