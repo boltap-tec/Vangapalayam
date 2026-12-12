@@ -1,0 +1,489 @@
+/**
+ * Tamil panchangam (பஞ்சாங்கம்) worked out in the app from the positions of the
+ * sun and moon. Nothing is fetched from outside.
+ *
+ * - Positions come from astronomy-engine (MIT); sidereal = tropical − Lahiri ayanamsa.
+ * - Days run sunrise to sunrise at the village (LOCATION below), times are shown in IST.
+ * - Tamil month day 1 = the day the sun enters the sign, if before sunset; else the next day.
+ * - Rahu / Yamagandam / Kuligai use the fixed times printed on Tamil daily sheets (6 am–6 pm split in 8).
+ *
+ * It can be a day off from a printed calendar when a tithi/star changes very close to
+ * sunrise, so the page says to check with the temple's பஞ்சாங்கம் for important events.
+ */
+import { Body, EclipticGeoMoon, Observer, SearchRiseSet, SunPosition } from "astronomy-engine";
+
+/** Vangapalayam, Karur, Tamil Nadu (confirmed by the user 2026-12-12). */
+export const LOCATION = { lat: 10.97, lon: 78.06, name: "Vangapalayam, Karur" };
+const observer = new Observer(LOCATION.lat, LOCATION.lon, 120);
+
+const IST = 330 * 60_000; // +5:30 in ms
+const DAY = 86_400_000;
+
+// ---------- names: [Tamil, English] ----------
+export const TAMIL_MONTHS: [string, string][] = [
+  ["சித்திரை", "Chithirai"], ["வைகாசி", "Vaikasi"], ["ஆனி", "Aani"], ["ஆடி", "Aadi"],
+  ["ஆவணி", "Avani"], ["புரட்டாசி", "Purattasi"], ["ஐப்பசி", "Aippasi"], ["கார்த்திகை", "Karthigai"],
+  ["மார்கழி", "Margazhi"], ["தை", "Thai"], ["மாசி", "Maasi"], ["பங்குனி", "Panguni"],
+];
+export const WEEKDAYS: [string, string][] = [
+  ["ஞாயிறு", "Sunday"], ["திங்கள்", "Monday"], ["செவ்வாய்", "Tuesday"], ["புதன்", "Wednesday"],
+  ["வியாழன்", "Thursday"], ["வெள்ளி", "Friday"], ["சனி", "Saturday"],
+];
+const TITHI: [string, string][] = [
+  ["பிரதமை", "Prathamai"], ["துவிதியை", "Dvitiyai"], ["திருதியை", "Tritiyai"], ["சதுர்த்தி", "Chaturthi"],
+  ["பஞ்சமி", "Panchami"], ["சஷ்டி", "Sashti"], ["சப்தமி", "Saptami"], ["அஷ்டமி", "Ashtami"],
+  ["நவமி", "Navami"], ["தசமி", "Dasami"], ["ஏகாதசி", "Ekadasi"], ["துவாதசி", "Dvadasi"],
+  ["திரயோதசி", "Trayodasi"], ["சதுர்த்தசி", "Chaturdasi"],
+];
+export const NAKSHATRA: [string, string][] = [
+  ["அசுவினி", "Ashwini"], ["பரணி", "Bharani"], ["கார்த்திகை", "Krittikai"], ["ரோகிணி", "Rohini"],
+  ["மிருகசீரிடம்", "Mirugasirisham"], ["திருவாதிரை", "Thiruvathirai"], ["புனர்பூசம்", "Punarpoosam"],
+  ["பூசம்", "Poosam"], ["ஆயில்யம்", "Ayilyam"], ["மகம்", "Magam"], ["பூரம்", "Pooram"],
+  ["உத்திரம்", "Uthiram"], ["அஸ்தம்", "Hastham"], ["சித்திரை", "Chithirai"], ["சுவாதி", "Swathi"],
+  ["விசாகம்", "Visakam"], ["அனுஷம்", "Anusham"], ["கேட்டை", "Kettai"], ["மூலம்", "Moolam"],
+  ["பூராடம்", "Pooradam"], ["உத்திராடம்", "Uthiradam"], ["திருவோணம்", "Thiruvonam"], ["அவிட்டம்", "Avittam"],
+  ["சதயம்", "Sathayam"], ["பூரட்டாதி", "Poorattathi"], ["உத்திரட்டாதி", "Uthirattathi"], ["ரேவதி", "Revathi"],
+];
+const YOGA: [string, string][] = [
+  ["விஷ்கம்பம்", "Vishkambha"], ["ப்ரீதி", "Priti"], ["ஆயுஷ்மான்", "Ayushman"], ["சௌபாக்கியம்", "Saubhagya"],
+  ["சோபனம்", "Shobhana"], ["அதிகண்டம்", "Atiganda"], ["சுகர்மம்", "Sukarma"], ["திருதி", "Dhriti"],
+  ["சூலம்", "Shula"], ["கண்டம்", "Ganda"], ["விருத்தி", "Vriddhi"], ["துருவம்", "Dhruva"],
+  ["வியாகாதம்", "Vyaghata"], ["ஹர்ஷணம்", "Harshana"], ["வஜ்ரம்", "Vajra"], ["சித்தி", "Siddhi"],
+  ["வியதீபாதம்", "Vyatipata"], ["வரீயான்", "Variyan"], ["பரிகம்", "Parigha"], ["சிவம்", "Shiva"],
+  ["சித்தம்", "Siddha"], ["சாத்தியம்", "Sadhya"], ["சுபம்", "Shubha"], ["சுப்பிரம்", "Shukla"],
+  ["பிராம்யம்", "Brahma"], ["ஐந்திரம்", "Indra"], ["வைதிருதி", "Vaidhriti"],
+];
+const KARANA_MOVING: [string, string][] = [
+  ["பவம்", "Bava"], ["பாலவம்", "Balava"], ["கௌலவம்", "Kaulava"], ["தைதுலம்", "Taitila"],
+  ["கரசை", "Garaja"], ["வணிசை", "Vanija"], ["பத்திரை", "Vishti"],
+];
+export const RASI: [string, string][] = [
+  ["மேஷம்", "Mesham"], ["ரிஷபம்", "Rishabam"], ["மிதுனம்", "Mithunam"], ["கடகம்", "Kadagam"],
+  ["சிம்மம்", "Simmam"], ["கன்னி", "Kanni"], ["துலாம்", "Thulam"], ["விருச்சிகம்", "Viruchigam"],
+  ["தனுசு", "Dhanusu"], ["மகரம்", "Magaram"], ["கும்பம்", "Kumbam"], ["மீனம்", "Meenam"],
+];
+const YEARS = (
+  "பிரபவ விபவ சுக்ல பிரமோதூத பிரசோற்பத்தி ஆங்கீரச ஸ்ரீமுக பவ யுவ தாது ஈஸ்வர வெகுதானிய பிரமாதி விக்கிரம விஷு " +
+  "சித்திரபானு சுபானு தாரண பார்த்திப விய சர்வசித்து சர்வதாரி விரோதி விக்ருதி கர நந்தன விஜய ஜய மன்மத துன்முகி " +
+  "ஹேவிளம்பி விளம்பி விகாரி சார்வரி பிலவ சுபகிருது சோபகிருது குரோதி விசுவாசுவ பராபவ பிலவங்க கீலக சௌமிய சாதாரண " +
+  "விரோதிகிருது பரிதாபி பிரமாதீச ஆனந்த ராட்சச நள பிங்கள காளயுக்தி சித்தார்த்தி ரௌத்திரி துன்மதி துந்துபி ருத்ரோத்காரி ரக்தாட்சி குரோதன அட்சய"
+).split(" ");
+const YEARS_EN = (
+  "Prabhava Vibhava Shukla Pramodoota Prajothpatti Angirasa Srimukha Bhava Yuva Dhatu Eeswara Bahudhanya Pramathi Vikrama Vishu " +
+  "Chitrabhanu Subhanu Tarana Parthiba Vyaya Sarvajith Sarvadhari Virodhi Vikruthi Kara Nandana Vijaya Jaya Manmatha Durmukhi " +
+  "Hevilambi Vilambi Vikari Sarvari Plava Subhakrith Sobhakrith Krodhi Visvavasu Parabhava Plavanga Keelaka Saumya Sadharana " +
+  "Virodhikrith Paridhabi Pramadhisa Ananda Rakshasa Nala Pingala Kalayukthi Siddharthi Raudhri Durmathi Dundubhi Rudhirodgari Raktakshi Krodhana Akshaya"
+).split(" ");
+
+/** Vaara soolam: direction to avoid travelling, and its remedy, by weekday. */
+const SOOLAM: [string, string, string, string][] = [
+  ["மேற்கு", "West", "வெல்லம்", "Jaggery"],
+  ["கிழக்கு", "East", "தயிர்", "Curd"],
+  ["வடக்கு", "North", "பால்", "Milk"],
+  ["வடக்கு", "North", "பால்", "Milk"],
+  ["தெற்கு", "South", "தைலம்", "Oil"],
+  ["மேற்கு", "West", "வெல்லம்", "Jaggery"],
+  ["கிழக்கு", "East", "தைலம்", "Oil"],
+];
+/** 1-based 1½-hour slot from 6 am (Sun..Sat). */
+const RAHU = [8, 2, 7, 5, 6, 4, 3];
+const YAMA = [5, 4, 3, 2, 1, 7, 6];
+const KULIGAI = [7, 6, 5, 4, 3, 2, 1];
+
+// ---------- astronomy ----------
+const norm = (a: number) => ((a % 360) + 360) % 360;
+/** Lahiri (Chitrapaksha) ayanamsa, degrees. */
+function ayanamsa(t: Date) {
+  const years = (t.getTime() - Date.UTC(2000, 0, 1, 12)) / (365.25 * DAY);
+  return 23.857 + years * (50.28 / 3600);
+}
+const sunLon = (t: Date) => norm(SunPosition(t).elon - ayanamsa(t));
+const moonLon = (t: Date) => norm(EclipticGeoMoon(t).lon - ayanamsa(t));
+/** Moon minus sun: 0..360 (12° per tithi). */
+const elong = (t: Date) => norm(EclipticGeoMoon(t).lon - SunPosition(t).elon);
+
+/**
+ * First time after `from` when `f` (an angle that only grows, wrapping at 360)
+ * reaches `target`. `rate` is degrees per day, used for the first guess.
+ */
+function crossing(f: (t: Date) => number, target: number, from: Date, rate: number): Date {
+  const gap = norm(target - f(from));
+  let lo = from.getTime();
+  let hi = lo + (gap / rate) * DAY * 1.4 + DAY / 12;
+  // make sure hi is past the crossing
+  while (norm(f(new Date(hi)) - f(from)) < gap && hi - lo < 40 * DAY) hi += DAY / 4;
+  for (let i = 0; i < 40 && hi - lo > 30_000; i++) {
+    const mid = (lo + hi) / 2;
+    if (norm(f(new Date(mid)) - f(from)) < gap) lo = mid;
+    else hi = mid;
+  }
+  return new Date(hi);
+}
+
+// ---------- day helpers (dates are "YYYY-MM-DD" in IST) ----------
+const istMidnight = (iso: string) => new Date(Date.parse(iso + "T00:00:00Z") - IST);
+export const isoAddDays = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
+export const isoToday = () => new Date(Date.now() + IST).toISOString().slice(0, 10);
+const atIST = (iso: string, h: number, m = 0) => new Date(istMidnight(iso).getTime() + (h * 60 + m) * 60_000);
+
+const riseCache = new Map<string, { rise: Date; set: Date }>();
+function sunTimes(iso: string) {
+  let v = riseCache.get(iso);
+  if (!v) {
+    const start = istMidnight(iso);
+    const rise = SearchRiseSet(Body.Sun, observer, +1, start, 1)?.date ?? atIST(iso, 6);
+    const set = SearchRiseSet(Body.Sun, observer, -1, start, 1)?.date ?? atIST(iso, 18);
+    v = { rise, set };
+    riseCache.set(iso, v);
+  }
+  return v;
+}
+
+const tithiAt = (t: Date) => Math.floor(elong(t) / 12); // 0..29
+const nakAt = (t: Date) => Math.floor(moonLon(t) / (360 / 27)); // 0..26
+const yogaAt = (t: Date) => Math.floor(norm(sunLon(t) + moonLon(t)) / (360 / 27));
+const karanaAt = (t: Date) => Math.floor(elong(t) / 6); // 0..59
+
+/** Amanta lunar month (0 = Chaitra) for a time: from the sun's sign at the new moon that began it. */
+function lunarMonth(t: Date) {
+  const e = elong(t);
+  const nm = crossing(elong, 0, new Date(t.getTime() - ((e + 14) / 12.2) * DAY), 12.2);
+  const start = nm.getTime() > t.getTime() ? crossing(elong, 0, new Date(nm.getTime() - 32 * DAY), 12.2) : nm;
+  return (Math.floor(sunLon(start) / 30) + 1) % 12;
+}
+
+export interface Span<T> { value: T; end: Date }
+
+export type FlagKey =
+  | "amavasai" | "pournami" | "ekadasi" | "pradosham" | "sashti" | "sankatahara"
+  | "chaturthi" | "karthigai" | "thiruvonam" | "shivaratri" | "ashtami" | "navami";
+
+export const FLAGS: Record<FlagKey, { icon: string; ta: string; en: string; tone: string; avoid?: boolean }> = {
+  amavasai: { icon: "🌑", ta: "அமாவாசை", en: "Amavasai", tone: "bg-slate-700 text-white" },
+  pournami: { icon: "🌕", ta: "பௌர்ணமி", en: "Pournami", tone: "bg-yellow-300 text-amber-950" },
+  ekadasi: { icon: "🪷", ta: "ஏகாதசி", en: "Ekadasi", tone: "bg-sky-100 text-sky-900" },
+  pradosham: { icon: "🔱", ta: "பிரதோஷம்", en: "Pradosham", tone: "bg-indigo-100 text-indigo-900" },
+  sashti: { icon: "🦚", ta: "சஷ்டி", en: "Sashti", tone: "bg-emerald-100 text-emerald-900" },
+  sankatahara: { icon: "🐘", ta: "சங்கடஹர சதுர்த்தி", en: "Sankatahara Chaturthi", tone: "bg-orange-100 text-orange-900" },
+  chaturthi: { icon: "🐘", ta: "சதுர்த்தி", en: "Chaturthi", tone: "bg-orange-100 text-orange-900" },
+  karthigai: { icon: "🪔", ta: "கிருத்திகை", en: "Kiruthigai", tone: "bg-red-100 text-red-900" },
+  thiruvonam: { icon: "🌀", ta: "திருவோணம்", en: "Thiruvonam", tone: "bg-blue-100 text-blue-900" },
+  shivaratri: { icon: "🕉️", ta: "மாத சிவராத்திரி", en: "Masa Shivaratri", tone: "bg-violet-100 text-violet-900" },
+  ashtami: { icon: "⚠️", ta: "அஷ்டமி", en: "Ashtami", tone: "bg-stone-200 text-stone-800", avoid: true },
+  navami: { icon: "⚠️", ta: "நவமி", en: "Navami", tone: "bg-stone-200 text-stone-800", avoid: true },
+};
+
+export interface Festival { ta: string; en: string; icon: string }
+
+export interface DayInfo {
+  iso: string;
+  weekday: number;
+  sunrise: Date;
+  sunset: Date;
+  tamil: { year: string; yearEn: string; month: number; day: number };
+  tithi: Span<{ idx: number; ta: string; en: string; waxing: boolean }>[];
+  nakshatra: Span<number>[];
+  yoga: Span<number>[];
+  karana: Span<number>[];
+  moonRasi: number;
+  /** Rasi whose people have chandrashtamam today (moon in their 8th). */
+  chandrashtamam: number;
+  rahu: [Date, Date];
+  yama: [Date, Date];
+  kuligai: [Date, Date];
+  soolam: { ta: string; en: string; remedyTa: string; remedyEn: string };
+  flags: FlagKey[];
+  festivals: Festival[];
+}
+
+export function tithiName(idx: number) {
+  const waxing = idx < 15;
+  if (idx === 14) return { idx, waxing, ta: "பௌர்ணமி", en: "Pournami" };
+  if (idx === 29) return { idx, waxing, ta: "அமாவாசை", en: "Amavasai" };
+  const n = TITHI[idx % 15];
+  return { idx, waxing, ta: n[0], en: n[1] };
+}
+export function karanaName(k: number): [string, string] {
+  if (k === 0) return ["கிம்ஸ்துக்னம்", "Kimstughna"];
+  if (k === 57) return ["சகுனி", "Shakuni"];
+  if (k === 58) return ["சதுஷ்பாதம்", "Chatushpada"];
+  if (k === 59) return ["நாகவம்", "Naga"];
+  return KARANA_MOVING[(k - 1) % 7];
+}
+export const yogaName = (i: number) => YOGA[i];
+
+/** Every value of `at` from sunrise until the next sunrise, each with its end time. */
+function spans(at: (t: Date) => number, f: (t: Date) => number, unit: number, rate: number, from: Date, to: Date) {
+  const out: Span<number>[] = [];
+  let t = from;
+  for (let i = 0; i < 4; i++) {
+    const v = at(t);
+    const end = crossing(f, norm((v + 1) * unit), t, rate);
+    out.push({ value: v, end });
+    if (end.getTime() >= to.getTime()) break;
+    t = new Date(end.getTime() + 60_000);
+  }
+  return out;
+}
+
+/** Tamil solar date for a civil day. */
+const tamilCache = new Map<string, { month: number; day: number }>();
+export function tamilDate(iso: string) {
+  const hit = tamilCache.get(iso);
+  if (hit) return hit;
+  const { set } = sunTimes(iso);
+  const month = Math.floor(sunLon(set) / 30);
+  // when did the sun enter this sign?
+  const back = new Date(set.getTime() - ((sunLon(set) - month * 30) / 0.95 + 1) * DAY);
+  const entry = crossing(sunLon, month * 30, back, 0.95);
+  let startIso = new Date(entry.getTime() + IST).toISOString().slice(0, 10);
+  if (entry.getTime() > sunTimes(startIso).set.getTime()) startIso = isoAddDays(startIso, 1);
+  const day = Math.round((Date.parse(iso) - Date.parse(startIso)) / DAY) + 1;
+  const v = { month, day };
+  tamilCache.set(iso, v);
+  return v;
+}
+
+const dayCache = new Map<string, DayInfo>();
+
+export function getDay(iso: string): DayInfo {
+  const hit = dayCache.get(iso);
+  if (hit) return hit;
+  const { rise, set } = sunTimes(iso);
+  const next = sunTimes(isoAddDays(iso, 1)).rise;
+  const weekday = new Date(iso + "T00:00:00Z").getUTCDay();
+  const td = tamilDate(iso);
+  const [y, m] = iso.split("-").map(Number);
+  const yi = (((y - 1987 - (td.month >= 8 && m <= 4 ? 1 : 0)) % 60) + 60) % 60;
+
+  const tithiSpans = spans(tithiAt, elong, 12, 12.2, rise, next);
+  const slot = (n: number): [Date, Date] => [atIST(iso, 6, (n - 1) * 90), atIST(iso, 6, n * 90)];
+
+  // --- day markers ---
+  // when one tithi covers two sunrises, calendars mark only the first day
+  const sr0 = tithiSpans[0].value;
+  const sr = tithiAt(sunTimes(isoAddDays(iso, -1)).rise) === sr0 ? -1 : sr0;
+  // a tithi that starts and ends inside this day (kshaya) would otherwise be lost
+  const nextRiseTithi = tithiAt(next);
+  const dayTithis = new Set(tithiSpans.filter((s, i) => (i === 0 && sr !== -1) || (i > 0 && s.end.getTime() < next.getTime() && s.value !== nextRiseTithi)).map((s) => s.value));
+  const ss = tithiAt(set);
+  const flags: FlagKey[] = [];
+  if (dayTithis.has(29)) flags.push("amavasai");
+  if (dayTithis.has(14)) flags.push("pournami");
+  if (sr === 10 || sr === 25) flags.push("ekadasi");
+  if (ss === 12 || ss === 27) flags.push("pradosham");
+  if (sr === 5) flags.push("sashti");
+  if (tithiAt(atIST(iso, 21)) === 18) flags.push("sankatahara");
+  if (tithiAt(atIST(iso, 12)) === 3) flags.push("chaturthi");
+  const nakRise = nakAt(rise);
+  if (nakRise === 2) flags.push("karthigai");
+  if (nakRise === 21) flags.push("thiruvonam");
+  if (tithiAt(atIST(iso, 24)) === 28) flags.push("shivaratri");
+  if (sr === 7 || sr === 22) flags.push("ashtami");
+  if (sr === 8 || sr === 23) flags.push("navami");
+
+  const moonRasi = Math.floor(moonLon(rise) / 30);
+  const s = SOOLAM[weekday];
+  const info: DayInfo = {
+    iso,
+    weekday,
+    sunrise: rise,
+    sunset: set,
+    tamil: { year: YEARS[yi], yearEn: YEARS_EN[yi], month: td.month, day: td.day },
+    tithi: tithiSpans.map((x) => ({ value: tithiName(x.value), end: x.end })),
+    nakshatra: spans(nakAt, moonLon, 360 / 27, 13.2, rise, next),
+    yoga: spans(yogaAt, (t) => norm(sunLon(t) + moonLon(t)), 360 / 27, 14.2, rise, next),
+    karana: spans(karanaAt, elong, 6, 12.2, rise, next),
+    moonRasi,
+    chandrashtamam: (moonRasi + 5) % 12,
+    rahu: slot(RAHU[weekday]),
+    yama: slot(YAMA[weekday]),
+    kuligai: slot(KULIGAI[weekday]),
+    soolam: { ta: s[0], en: s[1], remedyTa: s[2], remedyEn: s[3] },
+    flags,
+    festivals: festivalsFor(iso, td, { rise, set, sr, nakRise }),
+  };
+  dayCache.set(iso, info);
+  return info;
+}
+
+function festivalsFor(
+  iso: string,
+  td: { month: number; day: number },
+  d: { rise: Date; set: Date; sr: number; nakRise: number }
+): Festival[] {
+  const out: Festival[] = [];
+  const add = (icon: string, ta: string, en: string) => out.push({ icon, ta, en });
+  const { month, day } = td;
+  const nextTd = tamilDate(isoAddDays(iso, 1));
+  const noon = atIST(iso, 12);
+  const lm = () => lunarMonth(noon);
+
+  // solar-calendar days
+  if (month === 0 && day === 1) add("🎉", "தமிழ் புத்தாண்டு", "Tamil New Year");
+  if (nextTd.month === 9 && nextTd.day === 1) add("🔥", "போகி", "Bhogi");
+  if (month === 9 && day === 1) add("🍯", "தைப்பொங்கல்", "Thai Pongal");
+  if (month === 9 && day === 2) add("🐄", "மாட்டுப் பொங்கல்", "Mattu Pongal");
+  if (month === 9 && day === 3) add("👨‍👩‍👧", "காணும் பொங்கல்", "Kaanum Pongal");
+  if (month === 3 && day === 18) add("🌊", "ஆடிப்பெருக்கு", "Aadi Perukku");
+
+  // solar month + star / tithi
+  if (month === 9 && d.nakRise === 7) add("🦚", "தைப்பூசம்", "Thaipusam");
+  if (month === 10 && d.nakRise === 9) add("🌊", "மாசி மகம்", "Masi Magam");
+  if (month === 11 && d.nakRise === 11) add("💐", "பங்குனி உத்திரம்", "Panguni Uthiram");
+  if (month === 1 && d.nakRise === 15) add("🦚", "வைகாசி விசாகம்", "Vaikasi Visakam");
+  if (month === 7 && nakAtSet(d.set) === 2) add("🪔", "திருக்கார்த்திகை தீபம்", "Karthigai Deepam");
+  if (month === 8 && d.sr === 10) add("🛕", "வைகுண்ட ஏகாதசி", "Vaikunta Ekadasi");
+  if (month === 0 && d.sr === 14) add("🌕", "சித்ரா பௌர்ணமி", "Chithra Pournami");
+  if (month === 3 && d.sr === 29) add("🌑", "ஆடி அமாவாசை", "Aadi Amavasai");
+  if (month === 9 && d.sr === 29) add("🌑", "தை அமாவாசை", "Thai Amavasai");
+
+  // lunar-month festivals (checked only on the right tithi, so lunarMonth runs rarely)
+  const tNoon = tithiAt(noon);
+  const tMid = tithiAt(atIST(iso, 24));
+  if (tNoon === 8 && lm() === 0) add("🏹", "ஸ்ரீ ராம நவமி", "Sri Rama Navami");
+  if (tNoon === 3 && lm() === 5) add("🐘", "விநாயகர் சதுர்த்தி", "Vinayagar Chaturthi");
+  if (d.sr === 22 && lm() === 4) add("🪈", "கிருஷ்ண ஜெயந்தி", "Krishna Jayanthi");
+  if (d.sr === 8 && lm() === 6) add("📚", "சரஸ்வதி / ஆயுத பூஜை", "Saraswathi / Ayudha Pooja");
+  if (tithiAt(atIST(iso, 15)) === 9 && lm() === 6) add("🏹", "விஜயதசமி", "Vijayadasami");
+  if (d.sr === 28 && lm() === 6) add("🪔", "தீபாவளி", "Deepavali");
+  if (d.sr === 29 && lm() === 5) add("🌑", "மகாளய அமாவாசை", "Mahalaya Amavasai");
+  if (d.sr === 5 && lm() === 7) add("🦚", "கந்த சஷ்டி (சூரசம்ஹாரம்)", "Kanda Sashti");
+  if (tMid === 28 && lm() === 10) add("🕉️", "மகா சிவராத்திரி", "Maha Shivaratri");
+  return out;
+}
+const nakAtSet = (t: Date) => nakAt(t);
+
+/** All days of a month (month 1-12). */
+export function getMonth(year: number, month: number): DayInfo[] {
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Array.from({ length: days }, (_, i) => getDay(`${year}-${String(month).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`));
+}
+
+/** "காலை 6:32" / "6:32 AM" in IST. */
+export function fmtTime(d: Date, lang: "ta" | "en") {
+  const t = new Date(d.getTime() + IST);
+  const h = t.getUTCHours();
+  const mm = String(t.getUTCMinutes()).padStart(2, "0");
+  const h12 = h % 12 || 12;
+  if (lang === "en") return `${h12}:${mm} ${h < 12 ? "AM" : "PM"}`;
+  const part = h < 4 ? "இரவு" : h < 12 ? "காலை" : h < 16 ? "மதியம்" : h < 19 ? "மாலை" : "இரவு";
+  return `${part} ${h12}:${mm}`;
+}
+/** End time, with the date when it runs into the next day. */
+export function fmtEnd(d: Date, iso: string, lang: "ta" | "en") {
+  const day = new Date(d.getTime() + IST).toISOString().slice(0, 10);
+  const time = fmtTime(d, lang);
+  if (day === iso) return time;
+  const [, mo, dd] = day.split("-");
+  return `${Number(dd)}/${Number(mo)} ${time}`;
+}
+
+// ---------- births & deaths ----------
+
+/** A moment from an IST date and optional "HH:MM" time (noon when unknown). */
+export function istMoment(iso: string, time?: string | null) {
+  const [h, m] = (time || "12:00").split(":").map(Number);
+  return atIST(iso, h || 0, m || 0);
+}
+
+/** Sidereal ascendant (lagnam) sign 0..11 at a moment, for the village. */
+function lagnaAt(t: Date) {
+  const jd = t.getTime() / DAY + 2440587.5;
+  const T = (jd - 2451545) / 36525;
+  const gmst = norm(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T);
+  const lst = (norm(gmst + LOCATION.lon) * Math.PI) / 180;
+  const eps = ((23.4392911 - 0.0130042 * T) * Math.PI) / 180;
+  const phi = (LOCATION.lat * Math.PI) / 180;
+  const asc = (Math.atan2(Math.cos(lst), -(Math.sin(lst) * Math.cos(eps) + Math.tan(phi) * Math.sin(eps))) * 180) / Math.PI;
+  return Math.floor(norm(asc - ayanamsa(t)) / 30);
+}
+
+export interface BirthInfo {
+  nakshatra: number;
+  pada: number; // 1-4
+  rasi: number;
+  lagna: number | null; // only with a birth time
+  tithi: ReturnType<typeof tithiName>;
+  tamil: { month: number; day: number; year: string; yearEn: string };
+  weekday: number;
+}
+
+export function birthInfo(iso: string, time?: string | null): BirthInfo {
+  const t = istMoment(iso, time);
+  const ml = moonLon(t);
+  // before sunrise the Tamil day is still the previous one
+  const dayIso = t.getTime() < sunTimes(iso).rise.getTime() ? isoAddDays(iso, -1) : iso;
+  const d = getDay(dayIso);
+  return {
+    nakshatra: Math.floor(ml / (360 / 27)),
+    pada: (Math.floor(ml / (360 / 108)) % 4) + 1,
+    rasi: Math.floor(ml / 30),
+    lagna: time ? lagnaAt(t) : null,
+    tithi: tithiName(tithiAt(t)),
+    tamil: { month: d.tamil.month, day: d.tamil.day, year: d.tamil.year, yearEn: d.tamil.yearEn },
+    weekday: d.weekday,
+  };
+}
+
+/**
+ * Next star birthday (ஜென்ம நட்சத்திரம்): the day in the same Tamil month whose
+ * sunrise star is the birth star, on or after `from`.
+ */
+export function nextStarBirthday(nakshatra: number, tamilMonth: number, from = isoToday()): string | null {
+  let iso = from;
+  for (let i = 0; i < 400; i++) {
+    const td = tamilDate(iso);
+    if (td.month === tamilMonth && nakAt(sunTimes(iso).rise) === nakshatra) return iso;
+    // skip quickly to the right Tamil month
+    iso = isoAddDays(iso, td.month === tamilMonth ? 1 : Math.max(1, ((tamilMonth - td.month + 12) % 12) * 30 - td.day - 2));
+  }
+  return null;
+}
+
+export interface DeathInfo {
+  tithi: ReturnType<typeof tithiName>;
+  tamilMonth: number;
+  /** The ceremony days after the death (day of death = day 1). */
+  rites: { iso: string; ta: string; en: string }[];
+}
+
+/** Tamil day of the death (before sunrise counts as the previous day). */
+function deathDayIso(iso: string, time?: string | null) {
+  const t = istMoment(iso, time);
+  return t.getTime() < sunTimes(iso).rise.getTime() ? isoAddDays(iso, -1) : iso;
+}
+
+export function deathInfo(iso: string, time?: string | null): DeathInfo {
+  const t = istMoment(iso, time);
+  const day = deathDayIso(iso, time);
+  return {
+    tithi: tithiName(tithiAt(t)),
+    tamilMonth: tamilDate(day).month,
+    rites: [
+      { iso: isoAddDays(day, 2), ta: "பால் தெளித்தல் (3ஆம் நாள்)", en: "Paal theli (3rd day)" },
+      { iso: isoAddDays(day, 15), ta: "கருமாதி (16ஆம் நாள்)", en: "Karumathi (16th day)" },
+      { iso: isoAddDays(day, 29), ta: "30ஆம் நாள்", en: "30th day" },
+    ],
+  };
+}
+
+/**
+ * Yearly thithi (திவசம்): in the Tamil month of the death, the day whose
+ * afternoon (aparahna, ~2:30 pm) tithi is the tithi of the death.
+ * Returns the next one on or after `from`.
+ */
+export function nextThithi(info: DeathInfo, deathIso: string, from = isoToday()): string | null {
+  const start = from > deathIso ? from : isoAddDays(deathIso, 300);
+  let iso = start;
+  for (let i = 0; i < 420; i++) {
+    const td = tamilDate(iso);
+    if (td.month === info.tamilMonth) {
+      if (tithiAt(atIST(iso, 14, 30)) === info.tithi.idx) return iso;
+      iso = isoAddDays(iso, 1);
+    } else {
+      iso = isoAddDays(iso, Math.max(1, ((info.tamilMonth - td.month + 12) % 12) * 30 - td.day - 2));
+    }
+  }
+  return null;
+}

@@ -8,6 +8,7 @@ import { Search, UserPlus, CheckCircle2 } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
+import { LateMarker, TheettuBadge } from "@/components/Life";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
 import { exportFile, exportName, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
@@ -211,7 +212,7 @@ function Members() {
               <AvatarCall name={m.name} path={m.photo_path} phone={m.phone} size={54} href={`/members/${m.id}`} onClick={rememberScroll} />
               <Link href={`/members/${m.id}`} onClick={rememberScroll} className="flex min-w-0 flex-1 items-center gap-3 pl-1">
                 <div className="min-w-0 flex-1">
-                  <div className="line-clamp-2 font-bold leading-snug text-maroon-900">{m.name}</div>
+                  <div className="line-clamp-2 font-bold leading-snug text-maroon-900">{m.name} <LateMarker memberId={m.id} /> <TheettuBadge memberId={m.id} kulamId={m.kulam_id} /></div>
                   <div className="truncate text-xs text-amber-900/55">
                     {m.ref_number}{m.ref_name ? ` · ${m.ref_name}` : ""} · {m.kulam_name}
                   </div>

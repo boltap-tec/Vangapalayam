@@ -1,0 +1,178 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { ArrowRight, CalendarDays } from "lucide-react";
+import { useApp } from "./Providers";
+import {
+  FLAGS,
+  NAKSHATRA,
+  RASI,
+  TAMIL_MONTHS,
+  WEEKDAYS,
+  fmtEnd,
+  fmtTime,
+  getDay,
+  isoToday,
+  karanaName,
+  yogaName,
+  type DayInfo,
+} from "@/lib/panchang";
+
+const ENG_MONTHS_TA = ["ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"];
+const ENG_MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const engMonth = (m: number, lang: "ta" | "en") => (lang === "ta" ? ENG_MONTHS_TA : ENG_MONTHS_EN)[m - 1];
+
+/** "காலை 9:00 – 10:30": the part of day is not repeated when it is the same. */
+export function timeRange(a: [Date, Date], lang: "ta" | "en") {
+  const x = fmtTime(a[0], lang);
+  const y = fmtTime(a[1], lang);
+  const px = x.split(" ")[lang === "ta" ? 0 : 1];
+  const py = y.split(" ")[lang === "ta" ? 0 : 1];
+  if (px !== py) return `${x} – ${y}`;
+  return lang === "ta" ? `${x} – ${y.split(" ")[1]}` : `${x.split(" ")[0]} – ${y}`;
+}
+
+/** The day's markers and festivals as small chips. */
+export function DayChips({ d, size = "md" }: { d: DayInfo; size?: "sm" | "md" }) {
+  const { lang } = useApp();
+  const cls = size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs";
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {d.festivals.map((f) => (
+        <span key={f.en} className={`rounded-full bg-gradient-to-r from-saffron-500 to-maroon-600 font-bold text-white shadow-sm ${cls}`}>
+          {f.icon} {lang === "ta" ? f.ta : f.en}
+        </span>
+      ))}
+      {d.flags.map((k) => (
+        <span key={k} className={`rounded-full font-semibold ${FLAGS[k].tone} ${cls}`}>
+          {FLAGS[k].icon} {lang === "ta" ? FLAGS[k].ta : FLAGS[k].en}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Full daily sheet, like a Tamil daily calendar page. */
+export function DaySheet({ d }: { d: DayInfo }) {
+  const { lang } = useApp();
+  const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
+  const [, m, day] = d.iso.split("-").map(Number);
+  const tm = TAMIL_MONTHS[d.tamil.month];
+  const span = (a: [Date, Date]) => timeRange(a, lang);
+  const list = (items: { name: string; end: Date }[]) =>
+    items.map((x, i) => (
+      <div key={i} className={i ? "text-amber-900/60" : ""}>
+        {x.name}
+        {i < items.length - 1 && <span className="text-xs text-amber-900/55"> · {L(`${fmtEnd(x.end, d.iso, lang)} வரை`, `till ${fmtEnd(x.end, d.iso, lang)}`)}</span>}
+      </div>
+    ));
+
+  return (
+    <motion.div key={d.iso} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card overflow-hidden">
+      <div className="temple-gradient relative overflow-hidden p-4 text-white sm:p-5">
+        <motion.div
+          className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full opacity-20"
+          style={{ background: "repeating-conic-gradient(rgba(252,211,77,0.7) 0deg 6deg, transparent 6deg 18deg)" }}
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: 80, ease: "linear" }}
+        />
+        <div className="relative flex items-center gap-4">
+          <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-white text-maroon-800 shadow-lg">
+            <div className="font-display text-4xl font-extrabold leading-none">{day}</div>
+            <div className="mt-0.5 text-[11px] font-semibold text-amber-900/70">{engMonth(m, lang)}</div>
+          </div>
+          <div className="min-w-0">
+            <div className="font-display text-2xl font-extrabold gold-text">
+              {L(tm[0], tm[1])} {d.tamil.day}
+            </div>
+            <div className="text-sm font-semibold">{L(WEEKDAYS[d.weekday][0], WEEKDAYS[d.weekday][1])}</div>
+            <div className="text-xs text-white/75">{L(`${d.tamil.year} ஆண்டு`, `${d.tamil.yearEn} year`)}</div>
+          </div>
+        </div>
+        {(d.festivals.length > 0 || d.flags.length > 0) && (
+          <div className="relative mt-3">
+            <DayChips d={d} />
+          </div>
+        )}
+      </div>
+
+      <dl className="grid gap-px bg-amber-100 sm:grid-cols-2">
+        <Row label={L("🌅 சூரிய உதயம்", "🌅 Sunrise")} value={fmtTime(d.sunrise, lang)} />
+        <Row label={L("🌇 சூரிய அஸ்தமனம்", "🌇 Sunset")} value={fmtTime(d.sunset, lang)} />
+        <Row
+          label={L("🌙 திதி", "🌙 Tithi")}
+          value={list(d.tithi.map((x) => ({ name: `${L(x.value.waxing ? "வளர்பிறை" : "தேய்பிறை", x.value.waxing ? "Waxing" : "Waning")} ${L(x.value.ta, x.value.en)}`, end: x.end })))}
+        />
+        <Row label={L("⭐ நட்சத்திரம்", "⭐ Star")} value={list(d.nakshatra.map((x) => ({ name: L(NAKSHATRA[x.value][0], NAKSHATRA[x.value][1]), end: x.end })))} />
+        <Row label={L("🔗 யோகம்", "🔗 Yogam")} value={list(d.yoga.map((x) => ({ name: L(yogaName(x.value)[0], yogaName(x.value)[1]), end: x.end })))} />
+        <Row label={L("➗ கரணம்", "➗ Karanam")} value={list(d.karana.slice(0, 2).map((x) => ({ name: L(karanaName(x.value)[0], karanaName(x.value)[1]), end: x.end })))} />
+        <Row label={L("🚫 ராகு காலம்", "🚫 Rahu kalam")} value={span(d.rahu)} bad />
+        <Row label={L("🚫 எமகண்டம்", "🚫 Yamagandam")} value={span(d.yama)} bad />
+        <Row label={L("⏳ குளிகை", "⏳ Kuligai")} value={span(d.kuligai)} />
+        <Row label={L("🧭 சூலம் / பரிகாரம்", "🧭 Soolam / remedy")} value={`${L(d.soolam.ta, d.soolam.en)} · ${L(d.soolam.remedyTa, d.soolam.remedyEn)}`} />
+        <Row label={L("🌘 சந்திராஷ்டமம்", "🌘 Chandrashtamam")} value={`${L(RASI[d.chandrashtamam][0], RASI[d.chandrashtamam][1])} ${L("ராசி", "rasi")}`} />
+        <Row label={L("🌙 சந்திரன் ராசி", "🌙 Moon sign")} value={L(RASI[d.moonRasi][0], RASI[d.moonRasi][1])} />
+      </dl>
+    </motion.div>
+  );
+}
+
+function Row({ label, value, bad }: { label: string; value: React.ReactNode; bad?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3 bg-white px-4 py-2.5">
+      <dt className="shrink-0 text-sm text-amber-900/70">{label}</dt>
+      <dd className={`text-right text-sm font-semibold ${bad ? "text-red-700" : "text-maroon-900"}`}>{value}</dd>
+    </div>
+  );
+}
+
+/** Small home-page card: today's Tamil date, tithi, star and Rahu kalam. */
+export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
+  const { lang } = useApp();
+  const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
+  const [d, setD] = useState<DayInfo | null>(null);
+  useEffect(() => {
+    // worked out after the page shows, so it never slows the first paint
+    const id = setTimeout(() => setD(getDay(isoToday())), 50);
+    return () => clearTimeout(id);
+  }, []);
+  if (!d) return null;
+  const tm = TAMIL_MONTHS[d.tamil.month];
+  const t = d.tithi[0].value;
+  return (
+    <Link href="/calendar" className={`block ${className}`}>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        whileHover={{ y: -2 }}
+        className="flex items-center gap-3 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-3.5 shadow-sm sm:p-4"
+      >
+        <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-500 to-maroon-600 text-white shadow">
+          <CalendarDays size={18} />
+          <div className="font-display text-lg font-extrabold leading-none">{d.tamil.day}</div>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-base font-bold text-maroon-800">
+            {L(tm[0], tm[1])} {d.tamil.day} · {L(WEEKDAYS[d.weekday][0], WEEKDAYS[d.weekday][1])}
+          </div>
+          <div className="text-xs text-amber-900/70">
+            {L(t.ta, t.en)} · {L(NAKSHATRA[d.nakshatra[0].value][0], NAKSHATRA[d.nakshatra[0].value][1])}
+          </div>
+          <div className="text-xs">
+            <span className="font-semibold text-red-700">
+              {L("ராகு", "Rahu")} {timeRange(d.rahu, lang)}
+            </span>
+          </div>
+          {(d.festivals.length > 0 || d.flags.length > 0) && (
+            <div className="mt-1.5">
+              <DayChips d={d} size="sm" />
+            </div>
+          )}
+        </div>
+        <ArrowRight size={18} className="shrink-0 text-saffron-600" />
+      </motion.div>
+    </Link>
+  );
+}

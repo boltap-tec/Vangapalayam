@@ -8,6 +8,8 @@ import { useApp } from "@/components/Providers";
 import { AvatarCall } from "@/components/CallButton";
 import { MyTax } from "@/components/MyTax";
 import { KumbaCard } from "@/components/KumbaCard";
+import { TodayPanchang } from "@/components/Panchang";
+import { LifeCard } from "@/components/Life";
 import { Bar, CountUp, PageHeader, ProgressRing, Skeleton, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { fetchAll } from "@/lib/data";
@@ -21,6 +23,8 @@ export default function HomePage() {
     return (
       <>
         <PageHeader title={t("myTax")} subtitle={`${t("welcome")} 🙏`} />
+        <TodayPanchang />
+        <LifeCard />
         <KumbaCard />
         <MyTax />
       </>
@@ -86,6 +90,9 @@ function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader title={`${t("welcome")}, ${profile?.display_name || ""} 🙏`} subtitle={new Date().toLocaleDateString("ta-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} />
+
+      <TodayPanchang className="" />
+      <LifeCard className="" />
 
       <KumbaCard className="" />
 

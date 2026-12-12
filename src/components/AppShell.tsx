@@ -19,7 +19,7 @@ import {
   BarChart3,
   Megaphone,
   History,
-  ScrollText, BookUser, MessagesSquare } from "lucide-react";
+  ScrollText, BookUser, MessagesSquare, CalendarDays, Flower2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useApp } from "./Providers";
 import { Avatar } from "./Avatar";
@@ -91,6 +91,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/donations", key: "donations", icon: HeartHandshake, show: role === "super" || role === "admin" || (role === "viewer" && !scopedKulams(profile)) },
     { href: "/questions", key: "questions", short: "questionsShort", icon: MessagesSquare, show: true, badge: boardNew },
     { href: "/contacts", key: "contacts", icon: BookUser, show: true },
+    { href: "/calendar", key: "calendar", icon: CalendarDays, show: true },
+    { href: "/life", key: "lifeEvents", icon: Flower2, show: true },
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
     { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
@@ -116,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const bottom = staff
     ? nav.filter((n) => ["/", "/members", "/receipts"].includes(n.href))
-    : nav;
+    : nav.filter((n) => n.href !== "/calendar" && n.href !== "/life"); // members reach these from the home-page cards
 
   return (
     <div className="min-h-screen md:flex">

@@ -1,0 +1,187 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { useApp } from "@/components/Providers";
+import Link from "next/link";
+import { DayChips, DaySheet, engMonth } from "@/components/Panchang";
+import { upcomingRites, type Upcoming } from "@/components/Life";
+import { useLife } from "@/lib/life";
+import { PageHeader, Skeleton } from "@/components/ui";
+import { FLAGS, TAMIL_MONTHS, getMonth, isoToday, type DayInfo, type FlagKey } from "@/lib/panchang";
+
+const WEEK_SHORT_TA = ["ஞா", "தி", "செ", "பு", "வி", "வெ", "ச"];
+const WEEK_SHORT_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Markers worth an icon in the small month cells (most important first). */
+const CELL_FLAGS: FlagKey[] = ["amavasai", "pournami", "pradosham", "ekadasi", "karthigai", "sashti", "sankatahara", "shivaratri", "thiruvonam", "chaturthi"];
+
+export default function CalendarPage() {
+  const { lang } = useApp();
+  const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
+  const today = isoToday();
+  const [ym, setYm] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }));
+  const [loaded, setLoaded] = useState<{ key: string; days: DayInfo[] } | null>(null);
+  const key = `${ym.y}-${ym.m}`;
+  const days = loaded?.key === key ? loaded.days : null;
+  const [sel, setSel] = useState(today);
+
+  useEffect(() => {
+    // let the skeleton paint first; a month takes a fraction of a second
+    const id = setTimeout(() => setLoaded({ key: `${ym.y}-${ym.m}`, days: getMonth(ym.y, ym.m) }), 30);
+    return () => clearTimeout(id);
+  }, [ym]);
+
+  const selected = useMemo(() => days?.find((d) => d.iso === sel) ?? days?.[0], [days, sel]);
+
+  // ceremony days (16th day, yearly thithi…) of village deaths falling in this month
+  const life = useLife();
+  const rites = useMemo(() => {
+    const map = new Map<string, Upcoming[]>();
+    if (!days || !life) return map;
+    for (const u of upcomingRites(life.events, days[0].iso, days.length - 1)) map.set(u.iso, [...(map.get(u.iso) || []), u]);
+    return map;
+  }, [days, life]);
+  const selRites = selected ? rites.get(selected.iso) || [] : [];
+
+  function shift(n: number) {
+    const t = ym.y * 12 + (ym.m - 1) + n;
+    const ny = Math.floor(t / 12);
+    const nm = (t % 12) + 1;
+    const first = `${ny}-${String(nm).padStart(2, "0")}-01`;
+    setSel(today.startsWith(first.slice(0, 8)) ? today : first);
+    setYm({ y: ny, m: nm });
+  }
+
+  const tamilSpan = days
+    ? [...new Set(days.map((d) => d.tamil.month))].map((i) => L(TAMIL_MONTHS[i][0], TAMIL_MONTHS[i][1])).join(" – ")
+    : "";
+  const lead = days ? days[0].weekday : 0;
+  const special = (days || []).filter((d) => d.festivals.length || d.flags.some((f) => !FLAGS[f].avoid));
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={L("தமிழ் நாள்காட்டி", "Tamil Calendar")}
+        subtitle={L("பஞ்சாங்கம் · விசேஷ நாட்கள் · நல்ல / கெட்ட நேரம்", "Panchangam · special days · good & bad times")}
+        actions={
+          <Link href="/life" className="rounded-2xl bg-white px-3.5 py-2.5 text-sm font-bold text-maroon-700 shadow-sm">
+            🕯️ {L("பிறப்பு / இறப்பு", "Births & Deaths")}
+          </Link>
+        }
+      />
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <div className="space-y-3 lg:col-span-2">
+          {selected ? <DaySheet d={selected} /> : <Skeleton className="h-96" />}
+          {selRites.length > 0 && (
+            <div className="card space-y-1 p-3 text-sm">
+              {selRites.map((u, i) => (
+                <div key={i} className="text-slate-700">🕯️ <b className="text-maroon-900">{u.e.person_name}</b> — {L(u.ta, u.en)}</div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <section className="card p-3 sm:p-4 lg:col-span-3">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <button onClick={() => shift(-1)} className="rounded-full bg-amber-100 p-2.5 text-maroon-700 active:scale-95" aria-label="previous month">
+              <ChevronLeft size={22} />
+            </button>
+            <div className="text-center">
+              <div className="font-display text-xl font-extrabold text-maroon-800">
+                {engMonth(ym.m, lang)} {ym.y}
+              </div>
+              <div className="text-xs font-semibold text-saffron-700">{tamilSpan}</div>
+            </div>
+            <button onClick={() => shift(1)} className="rounded-full bg-amber-100 p-2.5 text-maroon-700 active:scale-95" aria-label="next month">
+              <ChevronRight size={22} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold">
+            {(lang === "ta" ? WEEK_SHORT_TA : WEEK_SHORT_EN).map((w, i) => (
+              <div key={w} className={`py-1 ${i === 0 ? "text-red-600" : "text-amber-900/60"}`}>{w}</div>
+            ))}
+            {Array.from({ length: lead }).map((_, i) => <div key={"x" + i} />)}
+            {days
+              ? days.map((d) => {
+                  const isSel = d.iso === selected?.iso;
+                  const isToday = d.iso === today;
+                  const icons = CELL_FLAGS.filter((f) => d.flags.includes(f)).slice(0, 2).map((f) => FLAGS[f].icon);
+                  const fest = d.festivals.length > 0;
+                  return (
+                    <motion.button
+                      key={d.iso}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => {
+                        setSel(d.iso);
+                        if (window.innerWidth < 1024) window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className={`relative flex min-h-[58px] flex-col items-center rounded-xl px-0.5 pb-1 pt-1 transition ${
+                        isSel ? "bg-maroon-600 text-white shadow-lg" : fest ? "bg-orange-50 ring-1 ring-saffron-300" : "bg-amber-50/60 hover:bg-amber-100"
+                      } ${isToday && !isSel ? "ring-2 ring-saffron-500" : ""}`}
+                    >
+                      <span className={`font-display text-base font-extrabold leading-tight ${!isSel && d.weekday === 0 ? "text-red-600" : ""}`}>
+                        {Number(d.iso.slice(8))}
+                      </span>
+                      <span className={`text-[10px] leading-none ${isSel ? "text-gold-300" : "text-saffron-700"}`}>{d.tamil.day}</span>
+                      <span className="mt-0.5 h-4 text-[11px] leading-none">
+                        {fest && "🎉"}
+                        {rites.has(d.iso) && "🕯️"}
+                        {icons.slice(0, fest || rites.has(d.iso) ? 1 : 2).join("")}
+                      </span>
+                      {d.flags.some((f) => FLAGS[f].avoid) && <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${isSel ? "bg-white/70" : "bg-stone-400"}`} />}
+                    </motion.button>
+                  );
+                })
+              : Array.from({ length: 30 }).map((_, i) => <Skeleton key={i} className="h-[58px]" />)}
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-amber-900/65">
+            <span>🎉 {L("விழா", "Festival")}</span>
+            <span>🌑 {L("அமாவாசை", "Amavasai")}</span>
+            <span>🌕 {L("பௌர்ணமி", "Pournami")}</span>
+            <span>🔱 {L("பிரதோஷம்", "Pradosham")}</span>
+            <span>🪷 {L("ஏகாதசி", "Ekadasi")}</span>
+            <span>🪔 {L("கிருத்திகை", "Kiruthigai")}</span>
+            <span>🦚 {L("சஷ்டி", "Sashti")}</span>
+            <span>🕯️ {L("காரியம் / திவசம்", "Ceremony / thithi")}</span>
+            <span><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-stone-400 align-middle" />{L("அஷ்டமி / நவமி", "Ashtami / Navami")}</span>
+          </div>
+        </section>
+      </div>
+
+      <section className="card p-4 sm:p-5">
+        <h2 className="mb-3 font-display text-xl font-bold text-maroon-800">{L("இந்த மாத விசேஷ நாட்கள்", "Special days this month")}</h2>
+        {!days ? (
+          <Skeleton className="h-40" />
+        ) : (
+          <ul className="divide-y divide-amber-100">
+            {special.map((d) => (
+              <li key={d.iso}>
+                <button onClick={() => { setSel(d.iso); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  <div className="w-14 shrink-0 text-center">
+                    <div className="font-display text-xl font-extrabold leading-none text-maroon-800">{Number(d.iso.slice(8))}</div>
+                    <div className="text-[10px] text-amber-900/60">{L(TAMIL_MONTHS[d.tamil.month][0], TAMIL_MONTHS[d.tamil.month][1])} {d.tamil.day}</div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <DayChips d={{ ...d, flags: d.flags.filter((f) => !FLAGS[f].avoid) }} size="sm" />
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="flex gap-2 rounded-2xl bg-amber-50 p-3 text-xs text-amber-900/70">
+        <Info size={16} className="mt-0.5 shrink-0" />
+        {L(
+          "இந்த நாள்காட்டி வாங்கப்பாளையத்தின் சூரிய உதயத்தைக் கொண்டு கணக்கிடப்படுகிறது. திதி / நட்சத்திரம் சூரிய உதயத்தை ஒட்டி மாறும் நாட்களில் அச்சிட்ட காலண்டருடன் ஒரு நாள் வேறுபடலாம் — முக்கிய நிகழ்வுகளுக்கு கோவில் பஞ்சாங்கத்தையும் பார்க்கவும்.",
+          "Worked out from the sun and moon at Vangapalayam. When a tithi or star changes very close to sunrise it may differ by a day from a printed calendar — for important events please also check the temple's panchangam."
+        )}
+      </p>
+    </div>
+  );
+}

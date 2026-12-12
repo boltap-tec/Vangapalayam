@@ -35,6 +35,7 @@ const TABLE: Record<string, [string, string, string]> = {
   donations: ["🙏", "நன்கொடை", "Donation"],
   announcements: ["📢", "அறிவிப்பு", "Notice"],
   contacts: ["📇", "தொடர்பு", "Contact"],
+  life_events: ["🕯️", "பிறப்பு / இறப்பு", "Birth / death"],
   questions: ["💬", "கேள்வி / பிரச்சனை", "Question / problem"],
   replies: ["↩️", "பதில்", "Reply"],
   kulams: ["🏛️", "குலம்", "Kulam"],
@@ -175,6 +176,7 @@ export default function HistoryPage() {
     if (r.table_name === "donations") return `#${d.receipt_no} · ${d.name || ""}`;
     if (r.table_name === "questions") return `💬 ${d.title || ""} · ${d.author_name || ""}`;
     if (r.table_name === "replies") return `↩️ ${String(d.body || "").slice(0, 60)} · ${d.author_name || ""}`;
+    if (r.table_name === "life_events") return `${d.kind === "death" ? "⚱️" : "👶"} ${d.person_name || ""} · ${d.event_date || ""}`;
     if (r.table_name === "contacts") return `📇 ${d.name || ""} · ${d.phone || ""}`;
     return String(d.title || d.name || d.key || r.row_id || "");
   };

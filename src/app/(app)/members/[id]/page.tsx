@@ -16,6 +16,7 @@ import { normalizePhone } from "@/lib/auth-utils";
 import { canCollect, type DirectoryMember, type MemberSummary, type PaymentDetail } from "@/lib/types";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { BackLink } from "@/components/BackLink";
+import { LateMarker, TheettuBadge } from "@/components/Life";
 
 export default function MemberPage() {
   const { id } = useParams<{ id: string }>();
@@ -192,6 +193,7 @@ function ContactCard({ d }: { d: DirectoryMember }) {
         </div>
         <h2 className="relative mt-2 font-display text-3xl font-extrabold">{d.name}</h2>
         {d.ref_name && <p className="relative text-white/75">{d.ref_name}</p>}
+        <div className="relative mt-2 flex justify-center gap-1"><TheettuBadge memberId={d.id} kulamId={d.kulam_id} /><LateMarker memberId={d.id} /></div>
         {d.phone && <p className="relative mt-2 text-lg tracking-wider text-white/90">📞 {d.phone}</p>}
       </div>
       {d.phone && (
