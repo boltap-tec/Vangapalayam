@@ -9,7 +9,7 @@ import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
-import { exportFile, exportName, type ExportKind, loadDirectory, loadMembers } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadDirectory, loadMemberList } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { makeMatcher } from "@/lib/search";
 import { rupees } from "@/lib/format";
@@ -30,6 +30,10 @@ export default function MembersPage() {
 }
 
 const PAGE = 40;
+
+// The last loaded list stays in memory while the app is open, so coming back to this
+// page (e.g. from a member's profile) shows it at once; fresh data loads behind it.
+const listCache: { key?: string; rows?: Row[]; kulams?: Kulam[] } = {};
 type Status = "all" | "partly" | "unpaid" | "paid" | "old";
 const STATUSES: Status[] = ["all", "partly", "unpaid", "paid", "old"];
 
@@ -37,8 +41,9 @@ function Members() {
   const { t, profile } = useApp();
   const sp = useSearchParams();
   const staff = isStaff(profile?.role);
-  const [members, setMembers] = useState<Row[] | null>(null);
-  const [kulams, setKulams] = useState<Kulam[]>([]);
+  const cacheKey = `${profile?.user_id}:${profile?.role}:${(profile?.kulam_ids || []).join(",")}`;
+  const [members, setMembers] = useState<Row[] | null>(() => (listCache.key === cacheKey ? listCache.rows ?? null : null));
+  const [kulams, setKulams] = useState<Kulam[]>(() => listCache.kulams ?? []);
   // Remember filters and scroll so coming back from a profile lands where you were
   const saved = useMemo(() => {
     try {
@@ -71,8 +76,8 @@ function Members() {
   // the whole village: merge the directory in as contact-only rows.
   const load = async (): Promise<Row[]> => {
     if (!staff) return loadDirectory();
-    if (!scopedKulams(profile)) return loadMembers();
-    const [own, all] = await Promise.all([loadMembers(), loadDirectory()]);
+    if (!scopedKulams(profile)) return loadMemberList();
+    const [own, all] = await Promise.all([loadMemberList(), loadDirectory()]);
     const mine = new Set(own.map((m) => m.id));
     return [...own, ...all.filter((d) => !mine.has(d.id))].sort((a, b) =>
       a.ref_number.localeCompare(b.ref_number, undefined, { numeric: true })
@@ -83,6 +88,8 @@ function Members() {
       .then((r) => {
         setFailed(false);
         setMembers(r as Row[]);
+        listCache.key = cacheKey;
+        listCache.rows = r as Row[];
       })
       .catch(() => {
         setFailed(true);
@@ -94,7 +101,14 @@ function Members() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.role]);
   useEffect(() => {
-    supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
+    supabase()
+      .from("kulams")
+      .select("*")
+      .order("sort_order")
+      .then(({ data }) => {
+        listCache.kulams = (data || []) as Kulam[];
+        setKulams(listCache.kulams);
+      });
   }, []);
 
   const list = useMemo(() => {

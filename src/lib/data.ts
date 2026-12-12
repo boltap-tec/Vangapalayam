@@ -28,6 +28,13 @@ export function loadMembers() {
   );
 }
 
+/** Only the columns the members list shows (about half of member_summary's columns). */
+const LIST_COLUMNS =
+  "id,ref_number,name,ref_name,kulam_id,kulam_name,phone,photo_path,active,old_tax,new_tax,old_paid,new_paid,old_pending,new_pending";
+export function loadMemberList() {
+  return fetchAll<MemberSummary>((a, b) => supabase().from("member_summary").select(LIST_COLUMNS).order("ref_number").range(a, b).overrideTypes<MemberSummary[]>());
+}
+
 /** Active members of one kulam (for the collect page). */
 export function loadKulamMembers(kulamId: number) {
   return fetchAll<MemberSummary>((a, b) =>
