@@ -539,14 +539,22 @@ export function deathInfo(iso: string, time?: string | null): DeathInfo {
  * Returns the next one on or after `from`.
  */
 export function nextThithi(info: DeathInfo, deathIso: string, from = isoToday()): string | null {
-  const start = from > deathIso ? from : isoAddDays(deathIso, 300);
-  let iso = start;
-  for (let i = 0; i < 420; i++) {
+  // never the same year as the death: the first thithi is about a year later
+  const earliest = isoAddDays(deathIso, 300);
+  let iso = from > earliest ? from : earliest;
+  let fallback: string | null = null; // a day the tithi touches, if it never holds at 2:30 pm
+  let inMonth = false;
+  for (let i = 0; i < 480; i++) {
     const td = tamilDate(iso);
     if (td.month === info.tamilMonth) {
+      inMonth = true;
       if (tithiAt(atIST(iso, 14, 30)) === info.tithi.idx) return iso;
+      if (!fallback && getDay(iso).tithi.some((x) => x.value.idx === info.tithi.idx)) fallback = iso;
       iso = isoAddDays(iso, 1);
     } else {
+      if (inMonth && fallback) return fallback;
+      inMonth = false;
+      fallback = null;
       iso = isoAddDays(iso, Math.max(1, ((info.tamilMonth - td.month + 12) % 12) * 30 - td.day - 2));
     }
   }
@@ -630,4 +638,86 @@ export function nallaNeram(d: DayInfo): [Date, Date][] {
     else merged.push([...p]);
   }
   return merged.filter(([x, y]) => y - x >= 15 * 60_000).map(([x, y]) => [new Date(x), new Date(y)]);
+}
+
+/**
+ * அடைப்பு (Danishta panchami): months the house is "closed" after a death,
+ * by the star at the moment of death. Nakshatra index → months.
+ * Source: the same list in Vikatan (2023) and two Tamil devotional blogs.
+ */
+const ADAIPPU: Record<number, number> = {
+  22: 6, 23: 6, 24: 6, 25: 6, 26: 6, // அவிட்டம், சதயம், பூரட்டாதி, உத்திரட்டாதி, ரேவதி
+  3: 4, // ரோகிணி
+  2: 3, 11: 3, // கார்த்திகை, உத்திரம்
+  4: 2, 13: 2, 6: 2, 15: 2, 20: 2, // மிருகசீரிடம், சித்திரை, புனர்பூசம், விசாகம், உத்திராடம்
+};
+
+export interface DeathCalc extends DeathInfo {
+  nakshatra: number;
+  pada: number;
+  /** Months of adaippu (0 = none) and the last day, counted from the date of death. */
+  adaippu: { months: number; until: string | null };
+  tamil: { month: number; day: number; year: string; yearEn: string };
+  weekday: number;
+  /** Next few yearly thithi dates. */
+  thithis: string[];
+}
+
+export function deathCalc(iso: string, time?: string | null): DeathCalc {
+  const t = istMoment(iso, time);
+  const ml = moonLon(t);
+  const nak = Math.floor(ml / (360 / 27));
+  const info = deathInfo(iso, time);
+  const months = ADAIPPU[nak] || 0;
+  let until: string | null = null;
+  if (months) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const end = new Date(Date.UTC(y, m - 1 + months, d));
+    until = isoAddDays(end.toISOString().slice(0, 10), -1);
+  }
+  const day = getDay(deathDayIso(iso, time));
+  const thithis: string[] = [];
+  let from = iso;
+  for (let i = 0; i < 3; i++) {
+    const next = nextThithi(info, iso, from);
+    if (!next) break;
+    thithis.push(next);
+    from = isoAddDays(next, 300);
+  }
+  return {
+    ...info,
+    nakshatra: nak,
+    pada: (Math.floor(ml / (360 / 108)) % 4) + 1,
+    adaippu: { months, until },
+    tamil: { month: day.tamil.month, day: day.tamil.day, year: day.tamil.year, yearEn: day.tamil.yearEn },
+    weekday: day.weekday,
+    thithis,
+  };
+}
+
+// ---------- birth extras: lords and dasa at birth ----------
+const PLANETS: [string, string][] = [
+  ["கேது", "Ketu"], ["சுக்கிரன்", "Venus"], ["சூரியன்", "Sun"], ["சந்திரன்", "Moon"], ["செவ்வாய்", "Mars"],
+  ["ராகு", "Rahu"], ["குரு", "Jupiter"], ["சனி", "Saturn"], ["புதன்", "Mercury"],
+];
+const DASA_YEARS = [7, 20, 6, 10, 7, 18, 16, 19, 17];
+/** Rasi lord, as an index into the planets list above. */
+const RASI_LORD = [4, 1, 8, 3, 2, 8, 1, 4, 6, 7, 7, 6];
+export const planetName = (i: number) => PLANETS[i];
+export const nakshatraLord = (n: number) => n % 9;
+export const rasiLord = (r: number) => RASI_LORD[r];
+
+/** Vimshottari dasa running at birth and the balance left (years, months, days). */
+export function birthDasa(iso: string, time?: string | null) {
+  const ml = moonLon(istMoment(iso, time));
+  const span = 360 / 27;
+  const n = Math.floor(ml / span);
+  const left = 1 - (ml - n * span) / span;
+  const lord = n % 9;
+  const yearsLeft = left * DASA_YEARS[lord];
+  const y = Math.floor(yearsLeft);
+  const mFloat = (yearsLeft - y) * 12;
+  const m = Math.floor(mFloat);
+  const d = Math.round((mFloat - m) * 30);
+  return { lord, years: y, months: m, days: d };
 }

@@ -6,7 +6,6 @@ import { useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { Bar, CountUp, fadeUp, stagger } from "./ui";
 import { useApp } from "./Providers";
-import { LateMarker, TheettuBadge } from "./Life";
 import type { MemberSummary, PaymentDetail } from "@/lib/types";
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
@@ -97,7 +96,6 @@ export function MemberHero({
         </div>
         <div className="min-w-0 flex-1">
           <div className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-gold-300">{m.ref_number} · {m.kulam_name}</div>
-          <div className="mt-1 flex flex-wrap gap-1"><TheettuBadge memberId={m.id} kulamId={m.kulam_id} /><LateMarker memberId={m.id} /></div>
           <h2 className="mt-1 font-display text-2xl font-extrabold sm:text-3xl">{m.name}</h2>
           {m.ref_name && <p className="text-white/75">{m.ref_name}</p>}
           {m.phone && (

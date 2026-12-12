@@ -13,7 +13,7 @@ const dict = {
   notices: ["அறிவிப்புகள்", "Notices"],
   contacts: ["முக்கிய தொடர்புகள்", "Useful Numbers"],
   calendar: ["தமிழ் நாள்காட்டி", "Tamil Calendar"],
-  lifeEvents: ["பிறப்பு / இறப்பு", "Births & Deaths"],
+  lifeEvents: ["இறப்பு / பிறப்பு கணிப்பு", "Death / Birth Calculator"],
   rasiPalan: ["ராசி பலன்", "Rasi Palan"],
   questions: ["கேள்விகள் & பிரச்சனைகள்", "Questions & Problems"],
   questionsShort: ["கேள்வி / குறை", "Questions"],

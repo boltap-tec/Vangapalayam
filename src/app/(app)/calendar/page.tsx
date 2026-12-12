@@ -6,8 +6,6 @@ import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import Link from "next/link";
 import { DayChips, DaySheet, engMonth, saveSpecialDayEdits, useSpecialDaysVersion } from "@/components/Panchang";
-import { upcomingRites, type Upcoming } from "@/components/Life";
-import { useLife } from "@/lib/life";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { FLAGS, PUBLISHED_YEARS, TAMIL_MONTHS, getMonth, getSpecialDayEdits, isoToday, type DayInfo, type FlagKey } from "@/lib/panchang";
 
@@ -35,16 +33,6 @@ export default function CalendarPage() {
   }, [ym, version]);
 
   const selected = useMemo(() => days?.find((d) => d.iso === sel) ?? days?.[0], [days, sel]);
-
-  // ceremony days (16th day, yearly thithi…) of village deaths falling in this month
-  const life = useLife();
-  const rites = useMemo(() => {
-    const map = new Map<string, Upcoming[]>();
-    if (!days || !life) return map;
-    for (const u of upcomingRites(life.events, days[0].iso, days.length - 1)) map.set(u.iso, [...(map.get(u.iso) || []), u]);
-    return map;
-  }, [days, life]);
-  const selRites = selected ? rites.get(selected.iso) || [] : [];
 
   /** Super admin: mark / unmark the selected day as muhurtham or karinaal. */
   async function toggle(kind: "muhurtham" | "karinaal") {
@@ -88,7 +76,7 @@ export default function CalendarPage() {
               ✨ {L("ராசி பலன்", "Rasi palan")}
             </Link>
             <Link href="/life" className="rounded-2xl bg-white px-3.5 py-2.5 text-sm font-bold text-maroon-700 shadow-sm">
-              🕯️ {L("பிறப்பு / இறப்பு", "Births & Deaths")}
+              🕯️ {L("இறப்பு / பிறப்பு கணிப்பு", "Death / birth calculator")}
             </Link>
           </>
         }
@@ -105,13 +93,6 @@ export default function CalendarPage() {
               <button onClick={() => toggle("karinaal")} className="rounded-2xl bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-800 ring-1 ring-neutral-300">
                 ⚫ {selected.flags.includes("karinaal") ? L("கரிநாள் நீக்கு", "Remove karinaal") : L("கரிநாள் என குறி", "Mark karinaal")}
               </button>
-            </div>
-          )}
-          {selRites.length > 0 && (
-            <div className="card space-y-1 p-3 text-sm">
-              {selRites.map((u, i) => (
-                <div key={i} className="text-slate-700">🕯️ <b className="text-maroon-900">{u.e.person_name}</b> — {L(u.ta, u.en)}</div>
-              ))}
             </div>
           )}
         </div>
@@ -161,8 +142,7 @@ export default function CalendarPage() {
                       <span className={`text-[10px] leading-none ${isSel ? "text-gold-300" : "text-saffron-700"}`}>{d.tamil.day}</span>
                       <span className="mt-0.5 h-4 text-[11px] leading-none">
                         {fest && "🎉"}
-                        {rites.has(d.iso) && "🕯️"}
-                        {icons.slice(0, fest || rites.has(d.iso) ? 1 : 2).join("")}
+                        {icons.slice(0, fest ? 1 : 2).join("")}
                       </span>
                       {d.flags.includes("karinaal") ? (
                         <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isSel ? "bg-white" : "bg-neutral-900"}`} />
@@ -185,7 +165,6 @@ export default function CalendarPage() {
             <span>🪷 {L("ஏகாதசி", "Ekadasi")}</span>
             <span>🪔 {L("கிருத்திகை", "Kiruthigai")}</span>
             <span>🦚 {L("சஷ்டி", "Sashti")}</span>
-            <span>🕯️ {L("காரியம் / திவசம்", "Ceremony / thithi")}</span>
             <span><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-stone-400 align-middle" />{L("அஷ்டமி / நவமி", "Ashtami / Navami")}</span>
           </div>
         </section>
