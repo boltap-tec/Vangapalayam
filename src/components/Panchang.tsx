@@ -102,14 +102,16 @@ export function DaySheet({ d }: { d: DayInfo }) {
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [, m, day] = d.iso.split("-").map(Number);
   const tm = TAMIL_MONTHS[d.tamil.month];
-  const span = (a: [Date, Date]) => timeRange(a, lang);
   const list = (items: { name: string; end: Date }[]) =>
     items.map((x, i) => (
-      <div key={i} className={i ? "text-amber-900/60" : ""}>
-        {x.name}
-        {i < items.length - 1 && <span className="text-xs text-amber-900/55"> · {L(`${fmtEnd(x.end, d.iso, lang)} வரை`, `till ${fmtEnd(x.end, d.iso, lang)}`)}</span>}
+      <div key={i} className={i ? "mt-1 text-amber-900/60" : "text-maroon-900"}>
+        <span className="font-semibold">{x.name}</span>
+        {i < items.length - 1 && (
+          <span className="block text-xs font-normal text-amber-900/55">{L(`${fmtEnd(x.end, d.iso, lang)} வரை`, `till ${fmtEnd(x.end, d.iso, lang)}`)}</span>
+        )}
       </div>
     ));
+  const good = nallaNeram(d);
 
   return (
     <motion.div key={d.iso} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card overflow-hidden">
@@ -140,32 +142,50 @@ export function DaySheet({ d }: { d: DayInfo }) {
         )}
       </div>
 
-      <dl className="grid gap-px bg-amber-100 sm:grid-cols-2">
-        <Row label={L("🌅 சூரிய உதயம்", "🌅 Sunrise")} value={fmtTime(d.sunrise, lang)} />
-        <Row label={L("🌇 சூரிய அஸ்தமனம்", "🌇 Sunset")} value={fmtTime(d.sunset, lang)} />
-        <Row
-          label={L("🌙 திதி", "🌙 Tithi")}
-          value={list(d.tithi.map((x) => ({ name: `${L(x.value.waxing ? "வளர்பிறை" : "தேய்பிறை", x.value.waxing ? "Waxing" : "Waning")} ${L(x.value.ta, x.value.en)}`, end: x.end })))}
-        />
-        <Row label={L("⭐ நட்சத்திரம்", "⭐ Star")} value={list(d.nakshatra.map((x) => ({ name: L(NAKSHATRA[x.value][0], NAKSHATRA[x.value][1]), end: x.end })))} />
-        <Row label={L("🔗 யோகம்", "🔗 Yogam")} value={list(d.yoga.map((x) => ({ name: L(yogaName(x.value)[0], yogaName(x.value)[1]), end: x.end })))} />
-        <Row label={L("➗ கரணம்", "➗ Karanam")} value={list(d.karana.slice(0, 2).map((x) => ({ name: L(karanaName(x.value)[0], karanaName(x.value)[1]), end: x.end })))} />
-        <Row
-          label={L("✨ நல்ல நேரம்", "✨ Nalla neram")}
-          value={nallaNeram(d).map((r, i) => (
-            <div key={i} className="text-emerald-700">{timeRange(r, lang)}</div>
-          ))}
-        />
-        <Row label={L("🚫 ராகு காலம்", "🚫 Rahu kalam")} value={span(d.rahu)} bad />
-        <Row label={L("🚫 எமகண்டம்", "🚫 Yamagandam")} value={span(d.yama)} bad />
-        <Row label={L("⏳ குளிகை", "⏳ Kuligai")} value={span(d.kuligai)} />
-        <Row label={L("🧭 சூலம் / பரிகாரம்", "🧭 Soolam / remedy")} value={`${L(d.soolam.ta, d.soolam.en)} · ${L(d.soolam.remedyTa, d.soolam.remedyEn)}`} />
-        <Row
-          label={L("🌘 சந்திராஷ்டமம்", "🌘 Chandrashtamam")}
-          value={list(d.moonSigns.map((x) => ({ name: `${L(RASI[(x.value + 5) % 12][0], RASI[(x.value + 5) % 12][1])} ${L("ராசி", "rasi")}`, end: x.end })))}
-        />
-        <Row label={L("🌙 சந்திரன் ராசி", "🌙 Moon sign")} value={list(d.moonSigns.map((x) => ({ name: L(RASI[x.value][0], RASI[x.value][1]), end: x.end })))} />
-      </dl>
+      <div className="space-y-3 p-3 sm:p-4">
+        <div className="grid grid-cols-2 gap-2">
+          <Tile icon="🌅" label={L("சூரிய உதயம்", "Sunrise")} value={fmtTime(d.sunrise, lang)} tone="bg-amber-50 ring-amber-200 text-amber-900" />
+          <Tile icon="🌇" label={L("சூரிய அஸ்தமனம்", "Sunset")} value={fmtTime(d.sunset, lang)} tone="bg-orange-50 ring-orange-200 text-orange-900" />
+        </div>
+
+        <div className="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
+          <div className="mb-2 text-xs font-bold text-emerald-800">✨ {L("நல்ல நேரம்", "Nalla neram")}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {good.length ? (
+              good.map((r, i) => (
+                <span key={i} className="whitespace-nowrap rounded-full bg-white px-3 py-1 text-sm font-bold text-emerald-700 shadow-sm">
+                  {timeRange(r, lang)}
+                </span>
+              ))
+            ) : (
+              <span className="text-sm text-emerald-800/70">—</span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <Tile icon="🚫" label={L("ராகு காலம்", "Rahu kalam")} value={timeRange(d.rahu, lang)} tone="bg-red-50 ring-red-200 text-red-800" small />
+          <Tile icon="🚫" label={L("எமகண்டம்", "Yamagandam")} value={timeRange(d.yama, lang)} tone="bg-red-50 ring-red-200 text-red-800" small />
+          <Tile icon="⏳" label={L("குளிகை", "Kuligai")} value={timeRange(d.kuligai, lang)} tone="bg-stone-100 ring-stone-200 text-stone-800" small />
+        </div>
+
+        <dl className="divide-y divide-amber-100 overflow-hidden rounded-2xl bg-white ring-1 ring-amber-100">
+          <PRow label={L("🌙 திதி", "🌙 Tithi")}>
+            {list(d.tithi.map((x) => ({ name: `${L(x.value.waxing ? "வளர்பிறை" : "தேய்பிறை", x.value.waxing ? "Waxing" : "Waning")} ${L(x.value.ta, x.value.en)}`, end: x.end })))}
+          </PRow>
+          <PRow label={L("⭐ நட்சத்திரம்", "⭐ Star")}>{list(d.nakshatra.map((x) => ({ name: L(NAKSHATRA[x.value][0], NAKSHATRA[x.value][1]), end: x.end })))}</PRow>
+          <PRow label={L("🔗 யோகம்", "🔗 Yogam")}>{list(d.yoga.map((x) => ({ name: L(yogaName(x.value)[0], yogaName(x.value)[1]), end: x.end })))}</PRow>
+          <PRow label={L("➗ கரணம்", "➗ Karanam")}>{list(d.karana.slice(0, 2).map((x) => ({ name: L(karanaName(x.value)[0], karanaName(x.value)[1]), end: x.end })))}</PRow>
+          <PRow label={L("🌙 சந்திரன் ராசி", "🌙 Moon sign")}>{list(d.moonSigns.map((x) => ({ name: L(RASI[x.value][0], RASI[x.value][1]), end: x.end })))}</PRow>
+          <PRow label={L("🌘 சந்திராஷ்டமம்", "🌘 Chandrashtamam")}>
+            {list(d.moonSigns.map((x) => ({ name: `${L(RASI[(x.value + 5) % 12][0], RASI[(x.value + 5) % 12][1])} ${L("ராசி", "rasi")}`, end: x.end })))}
+          </PRow>
+          <PRow label={L("🧭 சூலம்", "🧭 Soolam")}>
+            <span className="font-semibold text-maroon-900">{L(d.soolam.ta, d.soolam.en)}</span>
+            <span className="block text-xs text-amber-900/60">{L("பரிகாரம்", "Remedy")}: {L(d.soolam.remedyTa, d.soolam.remedyEn)}</span>
+          </PRow>
+        </dl>
+      </div>
       <GowriTable iso={d.iso} />
     </motion.div>
   );
@@ -215,11 +235,24 @@ function GowriTable({ iso }: { iso: string }) {
   );
 }
 
-function Row({ label, value, bad }: { label: string; value: React.ReactNode; bad?: boolean }) {
+/** A small coloured box: label on top, time below. */
+function Tile({ icon, label, value, tone, small }: { icon: string; label: string; value: string; tone: string; small?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-3 bg-white px-4 py-2.5">
-      <dt className="shrink-0 text-sm text-amber-900/70">{label}</dt>
-      <dd className={`text-right text-sm font-semibold ${bad ? "text-red-700" : "text-maroon-900"}`}>{value}</dd>
+    <div className={`rounded-2xl p-2.5 ring-1 ${tone}`}>
+      <div className="text-[11px] font-semibold opacity-80">
+        {icon} {label}
+      </div>
+      <div className={`mt-0.5 font-bold leading-snug ${small ? "text-[13px]" : "text-base"}`}>{value}</div>
+    </div>
+  );
+}
+
+/** Panchangam row: fixed label column, value stacked on the left so it never squeezes. */
+function PRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3 px-3 py-2.5 text-sm">
+      <dt className="w-24 shrink-0 text-amber-900/70 sm:w-28">{label}</dt>
+      <dd className="min-w-0 flex-1">{children}</dd>
     </div>
   );
 }
