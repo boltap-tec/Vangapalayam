@@ -245,11 +245,14 @@ function Receipts() {
                   </WithCall>
                   <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1 pl-1">
                     <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
-                    <div className="flex items-center gap-1.5 truncate text-xs text-amber-900/55">
-                      {fmtDate(r.paid_on)} · {r.ref_number} <ModePill mode={r.mode} />
+                    <div className="truncate text-xs text-amber-900/55">
+                      {fmtDate(r.paid_on)} · {r.ref_number}
                     </div>
                   </Link>
-                  <div className="money shrink-0 font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="money font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
+                    <ModePill mode={r.mode} />
+                  </div>
                   {profile?.role === "super" && (
                     <button onClick={() => setEdit(r)} className="shrink-0 p-1.5 text-maroon-700" aria-label="edit">
                       <AnimIcon anim="wave"><Pencil size={16} /></AnimIcon>

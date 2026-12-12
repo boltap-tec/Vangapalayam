@@ -148,7 +148,7 @@ export default function KulamsPage() {
                   <span aria-hidden className="absolute inset-x-0 top-0 h-1.5" style={{ background: `linear-gradient(90deg, ${pc}, ${pc}55)` }} />
                   <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full" style={{ background: `radial-gradient(circle, ${pc}33, ${pc}0D)` }} />
                   <div className="relative flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${NAV_STYLE["/kulams"].c}, ${NAV_STYLE["/kulams"].d})` }}>
                         <AnimIcon href="/kulams"><Landmark size={22} /></AnimIcon>
                       </span>
@@ -159,20 +159,20 @@ export default function KulamsPage() {
                         </div>
                       </div>
                     </div>
-                    <div className={`font-display text-2xl font-extrabold ${p >= 75 ? "text-emerald-600" : p >= 50 ? "text-saffron-600" : "text-red-600"}`}>{p}%</div>
+                    <div className={`shrink-0 whitespace-nowrap font-display text-2xl font-extrabold ${p >= 75 ? "text-emerald-600" : p >= 50 ? "text-saffron-600" : "text-red-600"}`}>{p}%</div>
                   </div>
                   <Bar value={p} className="relative mt-3" />
                   <div className="relative mt-3 grid grid-cols-3 gap-2 text-center text-xs">
                     <div className="rounded-xl bg-orange-50 p-2 ring-1 ring-orange-100">
-                      <div className="flex items-center justify-center gap-1 text-amber-900/60"><span className="text-orange-600"><AnimIcon anim="hop"><Wallet size={12} /></AnimIcon></span>{t("newTax")}</div>
+                      <div className="flex flex-col items-center gap-0.5 leading-tight text-amber-900/60"><span className="text-orange-600"><AnimIcon anim="hop"><Wallet size={12} /></AnimIcon></span>{t("newTax")}</div>
                       <div className="font-bold text-maroon-900">{rupees(k.new_tax)}</div>
                     </div>
                     <div className="rounded-xl bg-emerald-50 p-2">
-                      <div className="flex items-center justify-center gap-1 text-emerald-800/70"><span className="text-emerald-600"><AnimIcon anim="pop"><CheckCircle2 size={12} /></AnimIcon></span>{t("paid")}</div>
+                      <div className="flex flex-col items-center gap-0.5 leading-tight text-emerald-800/70"><span className="text-emerald-600"><AnimIcon anim="pop"><CheckCircle2 size={12} /></AnimIcon></span>{t("collected")}</div>
                       <div className="font-bold text-emerald-700">{rupees(k.new_paid)}</div>
                     </div>
                     <div className="rounded-xl bg-red-50 p-2">
-                      <div className="flex items-center justify-center gap-1 text-red-800/70"><span className="text-red-600"><AnimIcon anim="bloom"><Hourglass size={12} /></AnimIcon></span>{t("pending")}</div>
+                      <div className="flex flex-col items-center gap-0.5 leading-tight text-red-800/70"><span className="text-red-600"><AnimIcon anim="bloom"><Hourglass size={12} /></AnimIcon></span>{t("pending")}</div>
                       <div className="font-bold text-red-600">{rupees(k.new_pending)}</div>
                     </div>
                   </div>

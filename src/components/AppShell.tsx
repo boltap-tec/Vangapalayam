@@ -31,7 +31,7 @@ import { NoticeBell, NoticeCenter } from "./Notices";
 import { DesignerCredit } from "@/components/DesignerCredit";
 import { trackNav } from "@/lib/nav";
 import { BackLink } from "./BackLink";
-import { NAV_STYLE, iconVariants } from "./AnimIcon";
+import { AnimIcon, NAV_STYLE, iconVariants } from "./AnimIcon";
 import { supabase } from "@/lib/supabase";
 import { seenKey } from "@/lib/board";
 
@@ -52,9 +52,9 @@ function NavIcon({ n, size, light, active }: { n: NavItem; size: number; light?:
         perspective: 200,
       }}
     >
-      <motion.span variants={iconVariants(n.href)} style={{ display: "flex", transformOrigin: n.href === "/reports" ? "bottom" : "center" }}>
+      <AnimIcon href={n.href} origin={n.href === "/reports" ? "bottom" : "center"}>
         <n.icon size={size} />
-      </motion.span>
+      </AnimIcon>
     </span>
   );
 }
@@ -172,6 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     animate="rest"
                     whileHover="hover"
                     whileTap="hover"
+                    data-anim-parent=""
                     className={`relative flex items-center gap-3 rounded-2xl px-3 py-2 font-semibold transition-colors hover:bg-white/5 ${active ? "text-gold-300" : "text-white/85 hover:text-white"}`}
                   >
                     <NavIcon n={n} size={19} active={active} />
@@ -290,7 +291,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setMoreOpen(false)}
             >
               <motion.div
-                className="safe-bottom absolute inset-x-0 bottom-0 rounded-t-3xl bg-cream p-5"
+                className="safe-bottom absolute inset-x-0 bottom-0 rounded-t-3xl bg-cream px-3 py-5"
                 initial={{ y: 300 }}
                 animate={{ y: 0 }}
                 exit={{ y: 300 }}
@@ -298,22 +299,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-amber-200" />
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   {nav.map((n) => (
                     <Link
                       key={n.href}
                       href={n.href}
                       onClick={() => setMoreOpen(false)}
-                      className={`flex flex-col items-center gap-2 rounded-2xl p-4 text-center text-sm font-semibold ${isActive(n.href) ? "bg-maroon-600 text-white" : "bg-white text-maroon-800 shadow-sm"}`}
+                      data-anim-parent=""
+                      className={`flex flex-col items-center gap-2 rounded-2xl px-0.5 py-3.5 text-center text-[12.5px] font-semibold leading-snug ${isActive(n.href) ? "bg-maroon-600 text-white" : "bg-white text-maroon-800 shadow-sm"}`}
                     >
-                      <motion.span className="relative" initial="rest" animate="rest" whileHover="hover" whileTap="hover">
+                      <span className="relative">
                         <NavIcon n={n} size={22} light active={isActive(n.href)} />
                         {!!n.badge && <span className="absolute -right-3 -top-2 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{n.badge}</span>}
-                      </motion.span>
+                      </span>
                       {t(n.key)}
                     </Link>
                   ))}
-                  <button onClick={signOut} className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-sm font-semibold text-red-700 shadow-sm">
+                  <button onClick={signOut} className="flex flex-col items-center gap-2 rounded-2xl bg-white px-0.5 py-3.5 text-[12.5px] font-semibold leading-snug text-red-700 shadow-sm">
                     <LogOut size={24} />
                     {t("logout")}
                   </button>

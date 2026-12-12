@@ -1,11 +1,12 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useEffect } from "react";
+import { useAnimate } from "framer-motion";
 
 /**
  * Shared icon colours and hover animations, used by the sidebar and the home page cards.
- * An icon animates when an ancestor motion element switches to the "hover" variant
- * (set `initial="rest" animate="rest" whileHover="hover" whileTap="hover"` on it).
+ * An AnimIcon plays when its nearest `hoverParent` ancestor is hovered with a mouse or tapped
+ * (spread `hoverParent` on that ancestor, or give it a `data-anim-parent` attribute).
  */
 export const ANIM = {
   hop: { y: [0, -6, 0, -2, 0] },
@@ -57,15 +58,43 @@ export const animVariants = (a: AnimName) => ({
 });
 export const iconVariants = (href: string) => animVariants(NAV_STYLE[href]?.a ?? "pop");
 
-/** Props to put on the hoverable parent so its AnimIcons play. */
-export const hoverParent = { initial: "rest", animate: "rest", whileHover: "hover", whileTap: "hover" } as const;
+/**
+ * Props to put on the hoverable parent so its AnimIcons play. The `data-anim-parent`
+ * marker is what AnimIcon listens on; the variants only drive the parent's own lift.
+ */
+export const hoverParent = { initial: "rest", animate: "rest", whileHover: "hover", whileTap: "hover", "data-anim-parent": "" } as const;
 
-/** Just the moving icon, no tile. `anim` overrides the animation picked from `href`. */
+/**
+ * Just the moving icon, no tile. `anim` overrides the animation picked from `href`.
+ * Plays the whole animation once when the nearest `hoverParent` is hovered with a mouse
+ * or touched. It is started imperatively (not via variants) so a quick tap on a phone,
+ * which ends before the animation does, still lets it play to the end.
+ */
 export function AnimIcon({ anim, href, children, origin = "center" }: { anim?: AnimName; href?: string; children: React.ReactNode; origin?: string }) {
-  const v = anim ? animVariants(anim) : iconVariants(href ?? "");
+  const [scope, animate] = useAnimate<HTMLSpanElement>();
+  const name: AnimName = anim ?? NAV_STYLE[href ?? ""]?.a ?? "pop";
+  useEffect(() => {
+    const el = scope.current;
+    const parent = el?.closest<HTMLElement>("[data-anim-parent]");
+    if (!el || !parent) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let running = false;
+    const play = (e: PointerEvent) => {
+      if (running || reduce.matches) return;
+      if (e.type === "pointerenter" && e.pointerType !== "mouse") return; // touch "enter" fires with the tap
+      running = true;
+      animate(el, ANIM[name], { duration: 0.7, ease: "easeInOut" }).then(() => (running = false));
+    };
+    parent.addEventListener("pointerenter", play);
+    parent.addEventListener("pointerdown", play);
+    return () => {
+      parent.removeEventListener("pointerenter", play);
+      parent.removeEventListener("pointerdown", play);
+    };
+  }, [scope, animate, name]);
   return (
-    <motion.span variants={v} style={{ display: "inline-flex", transformOrigin: origin }}>
+    <span ref={scope} style={{ display: "inline-flex", transformOrigin: origin }}>
       {children}
-    </motion.span>
+    </span>
   );
 }
