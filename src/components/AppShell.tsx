@@ -29,6 +29,8 @@ import { PasswordPrompt } from "./PasswordPrompt";
 import { Ticker } from "./Ticker";
 import { NoticeBell, NoticeCenter } from "./Notices";
 import { DesignerCredit } from "@/components/DesignerCredit";
+import { trackNav } from "@/lib/nav";
+import { BackLink } from "./BackLink";
 import { supabase } from "@/lib/supabase";
 import { seenKey } from "@/lib/board";
 
@@ -45,12 +47,7 @@ interface NavItem {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, t, lang, setLang, signOut, loading, session } = useApp();
   const pathname = usePathname();
-  useEffect(() => {
-    // Every in-app page change after the first one means "back" has somewhere to go.
-    const first = !sessionStorage.getItem("nav-seen");
-    sessionStorage.setItem("nav-seen", "1");
-    if (!first) sessionStorage.setItem("nav-depth", String(Number(sessionStorage.getItem("nav-depth") || 0) + 1));
-  }, [pathname]);
+  useEffect(() => trackNav(pathname), [pathname]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   // New replies to my questions since I last opened the questions board.
@@ -203,6 +200,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Fade the new page in only. An exit animation ("wait" mode) held every page
               blank while the old one faded out, and mounted each page twice. */}
           <div key={pathname} className="page-in">
+            {/* Back button on every page except home (detail pages have their own). */}
+            {pathname !== "/" && !/^\/(members|questions)\/[^/]+$/.test(pathname) && (
+              <BackLink href="/" label={t("back")} className="mb-3" />
+            )}
             {children}
           </div>
           <DesignerCredit className="mt-10" />
