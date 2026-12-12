@@ -10,7 +10,7 @@ import { AvatarCall } from "@/components/CallButton";
 import { Avatar } from "@/components/Avatar";
 import { CountUp, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { BOOK_TABLE, bankDetails, loadMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal, openSms, receiptSms, smsUrl } from "@/lib/data";
+import { BOOK_TABLE, bankDetails, loadKulamMembers, loadPayments, taxMessage, whatsappUrl, type Book, openExternal, openSms, receiptSms, smsUrl } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import { canCollect, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
 import { makeMatcher } from "@/lib/search";
@@ -29,7 +29,8 @@ function Collect() {
   const { t, toast, profile } = useApp();
   const router = useRouter();
   const sp = useSearchParams();
-  const [members, setMembers] = useState<MemberSummary[] | null>(null);
+  // Members of each kulam, loaded when that kulam is picked (not the whole village up front).
+  const [byKulam, setByKulam] = useState<Record<number, MemberSummary[]>>({});
   const [kulams, setKulams] = useState<Kulam[]>([]);
   const [kulamId, setKulamId] = useState<number | null>(null);
   const [member, setMember] = useState<MemberSummary | null>(null);
@@ -49,19 +50,34 @@ function Collect() {
   }, [profile, router]);
 
   useEffect(() => {
-    loadMembers().then((ms) => {
-      setMembers(ms.filter((m) => m.active));
-      const pre = sp.get("member");
-      if (pre) {
-        const m = ms.find((x) => x.id === pre);
-        if (m) {
-          setKulamId(m.kulam_id);
-          setMember(m);
-        }
-      }
-    });
+    // Opened from a member's page: fetch just that member.
+    const pre = sp.get("member");
+    if (pre) {
+      supabase()
+        .from("member_summary")
+        .select("*")
+        .eq("id", pre)
+        .maybeSingle()
+        .then(({ data }) => {
+          const m = data as MemberSummary | null;
+          if (m) {
+            setKulamId(m.kulam_id);
+            setMember(m);
+          }
+        });
+    }
     supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
   }, [sp]);
+
+  const members = kulamId ? byKulam[kulamId] : undefined;
+  useEffect(() => {
+    if (!kulamId || byKulam[kulamId]) return;
+    let on = true;
+    loadKulamMembers(kulamId).then((ms) => on && setByKulam((b) => ({ ...b, [kulamId]: ms })));
+    return () => {
+      on = false;
+    };
+  }, [kulamId, byKulam]);
 
   const allowedKulams = useMemo(() => {
     if (!profile) return [];
@@ -95,13 +111,12 @@ function Collect() {
   }, [receiptNo, book]);
 
   const results = useMemo(() => {
-    if (!members || !kulamId) return [];
+    if (!members) return [];
     const match = makeMatcher(q);
     return members
-      .filter((m) => m.kulam_id === kulamId)
       .filter((m) => book === "new" || Number(m.old_tax) > 0)
       .filter((m) => match(m.name, m.ref_number, m.ref_name, m.phone));
-  }, [members, kulamId, q, book]);
+  }, [members, q, book]);
 
   const isOld = book === "old";
   const amt = Number(amount) || 0;
@@ -130,19 +145,20 @@ function Collect() {
       playError();
       return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
     }
-    const [{ data: fresh }, all] = await Promise.all([
+    // Just the saved receipt and the member's new totals (not all their receipts).
+    const [{ data: fresh }, { data: saved }] = await Promise.all([
       supabase().from("member_summary").select("*").eq("id", member.id).single(),
-      loadPayments({ memberId: member.id }, book),
+      supabase().from(book === "old" ? "old_payment_details" : "payment_details").select("*").eq("id", data.id).single(),
     ]);
     setBusy(false);
-    const p = all.find((x) => x.id === data.id)!;
+    const p = saved as PaymentDetail;
     const f = fresh as MemberSummary;
     const left = Number(book === "old" ? f.old_pending : f.new_pending);
     const cleared = pendingNow > 0 && left <= 0;
     setDone({ m: f, p, book, cleared });
     if (cleared) playCelebration();
     else playBell();
-    setMembers((ms) => ms?.map((x) => (x.id === member.id ? (fresh as MemberSummary) : x)) || null);
+    setByKulam((b) => ({ ...b, [f.kulam_id]: (b[f.kulam_id] || []).map((x) => (x.id === f.id ? f : x)) }));
   }
 
   async function sendWa() {
@@ -163,8 +179,6 @@ function Collect() {
     setQ("");
     setReceiptNo((n) => String((Number(n) || 0) + 1));
   }
-
-  if (!members) return <ListSkeleton />;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -234,6 +248,7 @@ function Collect() {
                   <input autoFocus className="input !pl-11" placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
                 <div className="mt-2 max-h-80 space-y-1 overflow-y-auto rounded-2xl bg-white p-1 ring-1 ring-amber-100">
+                  {!members && <ListSkeleton rows={4} />}
                   {results.slice(0, 60).map((m) => (
                     <button key={m.id} onClick={() => setMember(m)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-amber-50">
                       <Avatar name={m.name} path={m.photo_path} size={40} ring={false} />
@@ -244,7 +259,7 @@ function Collect() {
                       <span className={`text-sm font-bold ${Number(isOld ? m.old_pending : m.new_pending) > 0 ? "text-red-600" : "text-emerald-600"}`}>{rupees(isOld ? m.old_pending : m.new_pending)}</span>
                     </button>
                   ))}
-                  {results.length === 0 && <p className="p-4 text-center text-sm text-amber-900/50">{t("noResults")}</p>}
+                  {members && results.length === 0 && <p className="p-4 text-center text-sm text-amber-900/50">{t("noResults")}</p>}
                 </div>
               </motion.div>
             )}

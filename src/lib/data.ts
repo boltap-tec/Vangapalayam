@@ -28,6 +28,13 @@ export function loadMembers() {
   );
 }
 
+/** Active members of one kulam (for the collect page). */
+export function loadKulamMembers(kulamId: number) {
+  return fetchAll<MemberSummary>((a, b) =>
+    supabase().from("member_summary").select("*").eq("kulam_id", kulamId).eq("active", true).order("ref_number").range(a, b)
+  );
+}
+
 /** Only members with old tax due (filtered on the server). */
 export function loadOldTaxMembers() {
   return fetchAll<MemberSummary>((a, b) =>
