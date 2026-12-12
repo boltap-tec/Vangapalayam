@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { EyeOff, Lock, MessageSquare, MessageSquarePlus, Search } from "lucide-react";
+import { Archive, Bell, CheckCircle2, CircleHelp, EyeOff, Hand, Home, Hourglass, IndianRupee, Landmark, LifeBuoy, Lock, Megaphone, MessageCircle, MessageSquare, MessageSquarePlus, Search } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
 import { useApp } from "@/components/Providers";
 import { Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { AskForm, RulesModal } from "@/components/AskForm";
@@ -14,6 +15,22 @@ import { STATUS, TOPICS, ago, seenKey, topic, RULES_KEY, type Question } from "@
 
 type StatusF = "all" | "open" | "answered" | "closed";
 type Sort = "recent" | "metoo";
+
+/** Icon, gradient (light → deep) and hover animation for each question topic. */
+const TOPIC_ICON: Record<string, { Icon: typeof Home; c: string; d: string; a: AnimName }> = {
+  temple: { Icon: Landmark, c: "#FCD34D", d: "#B45309", a: "pop" },
+  tax: { Icon: IndianRupee, c: "#6EE7B7", d: "#047857", a: "flip" },
+  village: { Icon: Home, c: "#7DD3FC", d: "#0284C7", a: "hop" },
+  suggestion: { Icon: Megaphone, c: "#C4B5FD", d: "#7C3AED", a: "shout" },
+  help: { Icon: LifeBuoy, c: "#CBD5E1", d: "#475569", a: "spin" },
+  general: { Icon: CircleHelp, c: "#FDA4AF", d: "#E11D48", a: "tilt" },
+};
+/** Card stripe colour, pill icon and animation for each question status. */
+const STATUS_ICON: Record<Question["status"], { colour: string; Icon: typeof Home; a: AnimName }> = {
+  open: { colour: "#D97706", Icon: Hourglass, a: "bloom" },
+  answered: { colour: "#059669", Icon: CheckCircle2, a: "pop" },
+  closed: { colour: "#94A3B8", Icon: Archive, a: "slide" },
+};
 
 const lastVisit: Record<string, { prev: number; at: number }> = {};
 
@@ -99,9 +116,9 @@ export default function QuestionsPage() {
         subtitle={L("கோவில் & ஊர் பற்றிய கேள்விகளும் பிரச்சனைகளும் — கேளுங்கள், பதில் சொல்லுங்கள்", "Questions and problems about our temple & village — ask and answer")}
         actions={
           !missing && (
-            <button className="btn btn-primary" onClick={ask} disabled={!!muted}>
-              <MessageSquarePlus size={18} /> {L("கேள்வி கேள்", "Ask")}
-            </button>
+            <motion.button {...hoverParent} className="btn btn-primary" onClick={ask} disabled={!!muted}>
+              <AnimIcon href="/questions"><MessageSquarePlus size={18} /></AnimIcon> {L("கேள்வி கேள்", "Ask")}
+            </motion.button>
           )
         }
       />
@@ -171,15 +188,17 @@ export default function QuestionsPage() {
 
           {list.length === 0 ? (
             rows.length === 0 ? (
-              <div className="card flex flex-col items-center gap-3 p-8 text-center">
-                <MessageSquare size={40} className="text-saffron-500" />
+              <motion.div {...hoverParent} className="card flex flex-col items-center gap-3 p-8 text-center">
+                <span className="flex h-16 w-16 items-center justify-center rounded-3xl text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${NAV_STYLE["/questions"].c}, ${NAV_STYLE["/questions"].d})` }}>
+                  <AnimIcon href="/questions"><MessageSquare size={32} /></AnimIcon>
+                </span>
                 <p className="text-amber-900/70">{L("இன்னும் கேள்விகள் இல்லை. முதல் கேள்வியைக் கேளுங்கள்!", "No questions yet. Ask the first one!")}</p>
                 {!muted && (
                   <button className="btn btn-primary" onClick={ask}>
                     <MessageSquarePlus size={18} /> {L("கேள்வி கேள்", "Ask")}
                   </button>
                 )}
-              </div>
+              </motion.div>
             ) : (
               <Empty text={L("எதுவும் கிடைக்கவில்லை", "Nothing found")} />
             )
@@ -188,30 +207,44 @@ export default function QuestionsPage() {
               {list.map((r, i) => {
                 const t = topic(r.topic);
                 const s = STATUS[r.status];
+                const ti = TOPIC_ICON[t[0]] ?? TOPIC_ICON.general;
+                const si = STATUS_ICON[r.status];
+                const stripe = r.hidden ? "#EF4444" : r.private ? "#9F1239" : si.colour;
                 const fresh = r.author === me && seen > 0 && new Date(r.last_activity).getTime() > seen && r.reply_count > 0;
                 return (
                   <motion.div key={r.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.02 }}>
                     <Link
                       href={`/questions/${r.id}`}
-                      className={`card flex items-start gap-3 p-4 transition hover:shadow-md ${r.hidden ? "border-l-4 border-red-400 opacity-70" : r.private ? "border-l-4 border-maroon-400" : ""}`}
+                      className={`card relative block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md ${r.hidden ? "opacity-70" : ""}`}
                     >
-                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl ${t[4]}`}>{t[1]}</span>
+                      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${stripe}, ${stripe}55)` }} />
+                      <motion.div {...hoverParent} className="flex items-start gap-3 p-4 pl-5" style={{ perspective: 200 }}>
+                      <span title={L(t[2], t[3])} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${ti.c}, ${ti.d})` }}>
+                        <AnimIcon anim={ti.a}><ti.Icon size={22} /></AnimIcon>
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${s[3]}`}>
-                            {s[0]} {L(s[1], s[2])}
+                          <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${s[3]}`}>
+                            <AnimIcon anim={si.a}><si.Icon size={11} /></AnimIcon> {L(s[1], s[2])}
                           </span>
                           {r.private && (
                             <span className="flex items-center gap-0.5 rounded-full bg-maroon-50 px-2 py-0.5 text-[10px] font-bold text-maroon-700">
-                              <Lock size={10} /> {L("குழுவிற்கு மட்டும்", "Committee only")}
+                              <AnimIcon anim="guard"><Lock size={10} /></AnimIcon> {L("குழுவிற்கு மட்டும்", "Committee only")}
                             </span>
                           )}
                           {r.hidden && (
                             <span className="flex items-center gap-0.5 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                              <EyeOff size={10} /> {L("மறைக்கப்பட்டது", "Hidden")}
+                              <AnimIcon anim="tilt"><EyeOff size={10} /></AnimIcon> {L("மறைக்கப்பட்டது", "Hidden")}
                             </span>
                           )}
-                          {fresh && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">🔔 {L("புதிய பதில்", "New reply")}</span>}
+                          {fresh && (
+                            <span className="flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <motion.span className="inline-flex" animate={{ rotate: [0, -16, 14, -10, 0] }} transition={{ duration: 0.9, repeat: Infinity, repeatDelay: 2 }}>
+                                <Bell size={11} />
+                              </motion.span>
+                              {L("புதிய பதில்", "New reply")}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1 font-bold leading-snug text-maroon-900">{r.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-amber-900/60">
@@ -223,9 +256,16 @@ export default function QuestionsPage() {
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1 text-xs font-bold">
-                        <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-amber-900 ring-1 ring-amber-200">💬 {r.reply_count}</span>
-                        {r.metoo > 0 && <span className="flex items-center gap-1 rounded-full bg-saffron-50 px-2 py-1 text-maroon-700 ring-1 ring-saffron-200">🙋 {r.metoo}</span>}
+                        <span className="flex items-center gap-1 rounded-full bg-fuchsia-50 px-2 py-1 text-fuchsia-800 ring-1 ring-fuchsia-200">
+                          <AnimIcon href="/questions"><MessageCircle size={13} /></AnimIcon> {r.reply_count}
+                        </span>
+                        {r.metoo > 0 && (
+                          <span className="flex items-center gap-1 rounded-full bg-orange-50 px-2 py-1 text-orange-700 ring-1 ring-orange-200">
+                            <AnimIcon anim="wave" origin="bottom"><Hand size={13} /></AnimIcon> {r.metoo}
+                          </span>
+                        )}
                       </div>
+                      </motion.div>
                     </Link>
                   </motion.div>
                 );
