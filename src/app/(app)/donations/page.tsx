@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { HeartHandshake, MessageCircle, Plus, Trash2 } from "lucide-react";
+import { Banknote, CreditCard, HeartHandshake, MessageCircle, Plus, QrCode, Trash2 } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
+import { MODE, ModePill, modeOf } from "@/components/PayMode";
 import { useApp } from "@/components/Providers";
 import { WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented, fadeUp, stagger } from "@/components/ui";
@@ -32,6 +34,8 @@ export default function DonationsPage() {
   }
 
   const total = (rows || []).reduce((a, d) => a + Number(d.amount), 0);
+  const byMode = (m: string) => (rows || []).filter((d) => d.mode === m).reduce((a, d) => a + Number(d.amount), 0);
+  const heart = NAV_STYLE["/donations"];
 
   return (
     <>
@@ -40,9 +44,9 @@ export default function DonationsPage() {
         subtitle={rows ? `${rows.length} · ${rupees(total)}` : t("loading")}
         actions={
           canAdd && (
-            <button onClick={() => setOpen(true)} className="btn btn-primary !py-2 text-sm">
-              <Plus size={16} /> {t("addDonation")}
-            </button>
+            <motion.button {...hoverParent} onClick={() => setOpen(true)} className="btn btn-primary !py-2 text-sm">
+              <AnimIcon anim="spin"><Plus size={16} /></AnimIcon> {t("addDonation")}
+            </motion.button>
           )
         }
       />
@@ -51,32 +55,43 @@ export default function DonationsPage() {
       ) : rows.length === 0 ? (
         <Empty text={t("noResults")} />
       ) : (
+        <>
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Sum icon={<HeartHandshake size={18} />} anim="beat" style={{ background: `linear-gradient(135deg, ${heart.c}, ${heart.d})` }} label="Total" value={total} strong />
+          <Sum icon={<Banknote size={18} />} anim={MODE.Cash.a} tone={MODE.Cash.tone} label="Cash" value={byMode("Cash")} />
+          <Sum icon={<CreditCard size={18} />} anim={MODE.Account.a} tone={MODE.Account.tone} label="Account" value={byMode("Account")} />
+          <Sum icon={<QrCode size={18} />} anim={MODE.UPI.a} tone={MODE.UPI.tone} label="UPI" value={byMode("UPI")} />
+        </div>
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid gap-3 md:grid-cols-2">
           {rows.map((d) => (
-            <motion.div key={d.id} variants={fadeUp} className="card flex items-center gap-2.5 p-3 sm:gap-3 sm:p-4">
+            <motion.div key={d.id} variants={fadeUp} className="card relative overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+              <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${modeOf(d.mode).c}, ${modeOf(d.mode).c}55)` }} />
+              <motion.div {...hoverParent} className="flex items-center gap-2.5 p-3 pl-4 sm:gap-3 sm:p-4 sm:pl-5" style={{ perspective: 200 }}>
               <WithCall phone={d.phone} name={d.name} size={48}>
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-400 to-maroon-600 text-white shadow">
-                  <HeartHandshake size={22} />
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${heart.c}, ${heart.d})` }}>
+                  <AnimIcon href="/donations"><HeartHandshake size={22} /></AnimIcon>
                 </div>
               </WithCall>
               <div className="min-w-0 flex-1 pl-1">
                 <div className="truncate font-bold text-maroon-900">{d.name}</div>
-                <div className="text-xs text-amber-900/55">#{d.receipt_no} · {fmtDate(d.paid_on)} · {d.mode}</div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-900/55">#{d.receipt_no} · {fmtDate(d.paid_on)} <ModePill mode={d.mode} /></div>
               </div>
               <div className="money shrink-0 font-display text-base font-extrabold text-emerald-700 sm:text-lg">{rupees(d.amount)}</div>
               {d.phone && (
                 <a href={whatsappUrl(d.phone, donationMessage(d))} target="_blank" className="shrink-0 rounded-full p-1.5 text-emerald-600 hover:bg-emerald-50" aria-label="whatsapp">
-                  <MessageCircle size={18} />
+                  <AnimIcon href="/questions"><MessageCircle size={18} /></AnimIcon>
                 </a>
               )}
               {profile?.role === "super" && (
                 <button onClick={() => remove(d)} className="shrink-0 rounded-full p-1.5 text-red-600 hover:bg-red-50" aria-label="delete">
-                  <Trash2 size={16} />
+                  <AnimIcon anim="shake"><Trash2 size={16} /></AnimIcon>
                 </button>
               )}
+              </motion.div>
             </motion.div>
           ))}
         </motion.div>
+        </>
       )}
       <AddDonation open={open} onClose={() => setOpen(false)} onSaved={load} />
     </>
@@ -141,5 +156,24 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
         <button className="btn btn-primary w-full" disabled={busy}>{t("save")}</button>
       </form>
     </Modal>
+  );
+}
+
+function Sum({ icon, label, value, strong, tone, style, anim }: { icon: React.ReactNode; label: string; value: number; strong?: boolean; tone?: string; style?: React.CSSProperties; anim: AnimName }) {
+  return (
+    <motion.div
+      {...hoverParent}
+      variants={{ rest: { y: 0 }, hover: { y: -3 } }}
+      className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}
+      style={{ perspective: 200 }}
+    >
+      <div className={`flex items-center gap-2 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>
+        <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-white shadow ${tone ? `bg-gradient-to-br ${tone}` : ""}`} style={style}>
+          <AnimIcon anim={anim}>{icon}</AnimIcon>
+        </span>
+        {label}
+      </div>
+      <div className={`money mt-1 font-display text-base font-extrabold sm:text-xl ${strong ? "text-gold-300" : "text-maroon-900"}`}>{rupees(value)}</div>
+    </motion.div>
   );
 }
