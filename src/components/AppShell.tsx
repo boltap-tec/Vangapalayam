@@ -76,7 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("vg-board-seen", reset);
       clearInterval(timer);
     };
-  }, [uid, pathname]);
+  }, [uid]);
   const role = profile?.role ?? "member";
   const staff = isStaff(role);
 

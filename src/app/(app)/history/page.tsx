@@ -8,7 +8,7 @@ import { ArrowRight, Lock, RotateCcw, Search } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import { Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
 import { LoginHistory } from "@/components/LoginHistory";
-import { loadMembers } from "@/lib/data";
+import { fetchAll } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
@@ -129,7 +129,9 @@ export default function HistoryPage() {
   }, [fetchPage]);
 
   useEffect(() => {
-    loadMembers()
+    fetchAll<{ id: string; name: string; ref_number: string }>((a, b) =>
+      supabase().from("member_directory").select("id,name,ref_number").order("ref_number").range(a, b)
+    )
       .then((ms) => {
         const m: Record<string, string> = {};
         ms.forEach((x) => (m[x.id] = `${x.name} (${x.ref_number})`));

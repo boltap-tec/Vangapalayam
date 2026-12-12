@@ -83,8 +83,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
       await loadProfile(data.session?.user.id);
       setLoading(false);
     });
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => {
+    let lastUid: string | undefined;
+    sb.auth.getSession().then(({ data }) => (lastUid = data.session?.user.id));
+    const { data: sub } = sb.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      // INITIAL_SESSION is already handled by getSession above, and token refreshes keep
+      // the same user: reloading the profile then made every page fetch its data again.
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
+      if (event !== "USER_UPDATED" && s?.user.id === lastUid) return;
+      lastUid = s?.user.id;
       loadProfile(s?.user.id);
     });
     return () => sub.subscription.unsubscribe();

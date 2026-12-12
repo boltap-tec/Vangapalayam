@@ -31,16 +31,20 @@ export default function MemberPage() {
   const role = profile?.role;
 
   const load = useCallback(async () => {
-    const { data } = await supabase().from("member_summary").select("*").eq("id", id).maybeSingle();
+    // All four requests at once instead of one after another.
+    const [{ data }, n, o, { data: d }] = await Promise.all([
+      supabase().from("member_summary").select("*").eq("id", id).maybeSingle(),
+      loadPayments({ memberId: id }).catch(() => [] as PaymentDetail[]),
+      loadPayments({ memberId: id }, "old").catch(() => [] as PaymentDetail[]),
+      supabase().from("member_directory").select("*").eq("id", id).maybeSingle(),
+    ]);
     if (data) {
       setM(data as MemberSummary);
-      const [n, o] = await Promise.all([loadPayments({ memberId: id }), loadPayments({ memberId: id }, "old")]);
       setPays(n);
       setOlds(o);
       return;
     }
     // Not allowed to see this member's tax: show the public contact card instead.
-    const { data: d } = await supabase().from("member_directory").select("*").eq("id", id).maybeSingle();
     if (d) setDir(d as DirectoryMember);
     else setMissing(true);
   }, [id]);

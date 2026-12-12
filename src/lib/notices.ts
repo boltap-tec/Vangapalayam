@@ -49,22 +49,43 @@ export function countdown(n: Notice, lang: Lang): string | null {
   return null;
 }
 
-/** Live notices: public ones before login, all current ones after. */
-export function useNotices(signedIn: boolean) {
-  const [notices, setNotices] = useState<Notice[]>([]);
-  const load = useCallback(async () => {
-    if (!isConfigured) return;
-    const { data } = await supabase()
+// One shared fetch for every component that shows notices (ticker, bell, notice
+// centre): they used to fetch the same list five times when the app opened.
+const noticeSubs = new Set<(n: Notice[]) => void>();
+let noticeReq: { key: boolean; at: number; p: Promise<Notice[]> } | null = null;
+function fetchNotices(signedIn: boolean, force = false): Promise<Notice[]> {
+  if (!force && noticeReq && noticeReq.key === signedIn && Date.now() - noticeReq.at < 60_000) return noticeReq.p;
+  const p = Promise.resolve(
+    supabase()
       .from("announcements")
       .select("*")
       .order("kind", { ascending: false })
-      .order("created_at", { ascending: false });
-    setNotices(((data || []) as Notice[]).filter(isLive));
-  }, []);
+      .order("created_at", { ascending: false })
+  ).then(({ data }) => ((data || []) as Notice[]).filter(isLive));
+  noticeReq = { key: signedIn, at: Date.now(), p };
+  p.then((n) => noticeSubs.forEach((f) => f(n)));
+  return p;
+}
+
+/** Live notices: public ones before login, all current ones after. */
+export function useNotices(signedIn: boolean) {
+  const [notices, setNotices] = useState<Notice[]>([]);
   useEffect(() => {
-    load();
-  }, [load, signedIn]);
-  return { notices, reload: load };
+    if (!isConfigured) return;
+    let on = true;
+    const sub = (n: Notice[]) => on && setNotices(n);
+    noticeSubs.add(sub);
+    fetchNotices(signedIn).then(sub);
+    return () => {
+      on = false;
+      noticeSubs.delete(sub);
+    };
+  }, [signedIn]);
+  const reload = useCallback(async () => {
+    if (!isConfigured) return;
+    await fetchNotices(signedIn, true);
+  }, [signedIn]);
+  return { notices, reload };
 }
 
 export interface LiveStats {

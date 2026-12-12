@@ -67,14 +67,16 @@ export default function ContactsPage() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const { data, error } = await supabase().from("contacts").select("*");
+    const [{ data, error }, { data: rep }] = await Promise.all([
+      supabase().from("contacts").select("*"),
+      supabase().from("contact_reports").select("contact_id"),
+    ]);
     if (error) {
       setMissing(true);
       setRows([]);
       return;
     }
     setRows((data || []) as Contact[]);
-    const { data: rep } = await supabase().from("contact_reports").select("contact_id");
     setMine(new Set((rep || []).map((r) => r.contact_id as number)));
   }
   useEffect(() => {

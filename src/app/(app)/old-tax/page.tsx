@@ -11,7 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { AvatarCall, CallButton, WithCall } from "@/components/CallButton";
 import { ReceiptEditor } from "@/components/ReceiptEditor";
 import { CountUp, Empty, ListSkeleton, PageHeader, Segmented } from "@/components/ui";
-import { exportFile, exportName, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadOldTaxMembers, loadPayments } from "@/lib/data";
 import { fmtDate, pct, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 import { canCollect, isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
@@ -37,7 +37,7 @@ export default function OldTaxPage() {
   }, [profile, router]);
 
   useEffect(() => {
-    loadMembers().then((ms) => setMembers(ms.filter((m) => m.active && Number(m.old_tax) > 0)));
+    loadOldTaxMembers().then(setMembers);
     loadPayments(undefined, "old").then(setReceipts);
   }, [tick]);
 

@@ -7,19 +7,31 @@ export async function fetchAll<T>(
   build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 ): Promise<T[]> {
   const size = 1000;
-  const out: T[] = [];
-  for (let from = 0; ; from += size) {
-    const { data, error } = await build(from, from + size - 1);
+  const page = async (i: number) => {
+    const { data, error } = await build(i * size, i * size + size - 1);
     if (error) throw new Error(error.message);
-    out.push(...(data || []));
-    if (!data || data.length < size) break;
+    return data || [];
+  };
+  const out: T[] = await page(0);
+  if (out.length < size) return out;
+  // More rows: fetch the following pages 4 at a time instead of one after another.
+  for (let next = 1; ; next += 4) {
+    const batch = await Promise.all([0, 1, 2, 3].map((k) => page(next + k)));
+    for (const rows of batch) out.push(...rows);
+    if (batch.some((rows) => rows.length < size)) return out;
   }
-  return out;
 }
 
 export function loadMembers() {
   return fetchAll<MemberSummary>((a, b) =>
     supabase().from("member_summary").select("*").order("ref_number").range(a, b)
+  );
+}
+
+/** Only members with old tax due (filtered on the server). */
+export function loadOldTaxMembers() {
+  return fetchAll<MemberSummary>((a, b) =>
+    supabase().from("member_summary").select("*").eq("active", true).gt("old_tax", 0).order("ref_number").range(a, b)
   );
 }
 

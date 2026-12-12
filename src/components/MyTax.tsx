@@ -17,11 +17,15 @@ export function MyTax() {
     if (!profile) return;
     const { data } = await supabase().from("member_summary").select("*").eq("phone", profile.phone).order("ref_number");
     const ms = (data || []) as MemberSummary[];
-    const out = await Promise.all(ms.map(async (m) => ({
-        m,
-        pays: await loadPayments({ memberId: m.id }),
-        olds: Number(m.old_tax) > 0 ? await loadPayments({ memberId: m.id }, "old") : [],
-      })));
+    const out = await Promise.all(
+      ms.map(async (m) => {
+        const [pays, olds] = await Promise.all([
+          loadPayments({ memberId: m.id }),
+          Number(m.old_tax) > 0 ? loadPayments({ memberId: m.id }, "old") : Promise.resolve([] as PaymentDetail[]),
+        ]);
+        return { m, pays, olds };
+      })
+    );
     setItems(out);
   }, [profile]);
 

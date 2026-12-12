@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Info } from "lucide-react";
 import { useApp } from "@/components/Providers";
-import { PageHeader, Segmented } from "@/components/ui";
+import { PageHeader, Segmented, Skeleton } from "@/components/ui";
 import {
   NAKSHATRA,
   RASI,
@@ -30,6 +30,12 @@ export default function LifeCalculatorPage() {
   const [tab, setTab] = useState<"death" | "birth">("death");
   const [date, setDate] = useState(isoToday());
   const [time, setTime] = useState("");
+  // Show the page first, then work out the results (the thithi search takes a moment on phones).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setReady(true), 30);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -63,7 +69,7 @@ export default function LifeCalculatorPage() {
         )}
       </div>
 
-      {tab === "death" ? <DeathResult date={date} time={time} /> : <BirthResult date={date} time={time} />}
+      {!ready ? <Skeleton className="h-72" /> : tab === "death" ? <DeathResult date={date} time={time} /> : <BirthResult date={date} time={time} />}
     </div>
   );
 }
@@ -87,10 +93,15 @@ function Row({ k, v, strong }: { k: string; v: React.ReactNode; strong?: boolean
 function StarChangeNote({ date, time }: { date: string; time: string }) {
   const { lang } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
-  if (time) return null;
-  const changes = [getDay(isoAddDays(date, -1)), getDay(date)]
-    .flatMap((d) => d.nakshatra.slice(0, -1).map((x) => ({ end: x.end, from: x.value })))
-    .filter((c) => new Date(c.end.getTime() + 330 * 60_000).toISOString().slice(0, 10) === date);
+  const changes = useMemo(
+    () =>
+      time
+        ? []
+        : [getDay(isoAddDays(date, -1)), getDay(date)]
+            .flatMap((d) => d.nakshatra.slice(0, -1).map((x) => ({ end: x.end, from: x.value })))
+            .filter((c) => new Date(c.end.getTime() + 330 * 60_000).toISOString().slice(0, 10) === date),
+    [date, time]
+  );
   if (!changes.length) return null;
   return (
     <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-800">
