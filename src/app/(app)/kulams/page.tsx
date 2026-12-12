@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Users } from "lucide-react";
+import { CheckCircle2, History, Hourglass, Landmark, TrendingUp, Users, Wallet } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
+
+/** Card accent by collection progress: green ≥75%, saffron ≥50%, red below. */
+const progressColour = (p: number) => (p >= 75 ? "#059669" : p >= 50 ? "#EA580C" : "#DC2626");
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Bar, CountUp, ListSkeleton, PageHeader, fadeUp, stagger } from "@/components/ui";
@@ -113,60 +117,78 @@ export default function KulamsPage() {
       ) : (
         <>
           <div className="temple-gradient mb-5 grid grid-cols-2 gap-3 rounded-3xl p-5 text-white shadow-xl md:grid-cols-5">
-            <Tot label={t("members")} value={total.members} plain />
-            <Tot label={"🪔 " + t("newTax")} value={total.new_tax} />
-            <Tot label={t("paid")} value={total.new_paid} />
-            <Tot label={t("pending")} value={total.new_pending} gold />
-            <Tot label={t("progress")} value={pct(total.new_paid, total.new_tax)} plain suffix="%" />
+            <Tot icon={<Users size={15} />} anim="wave" colour={NAV_STYLE["/members"].c} label={t("members")} value={total.members} plain />
+            <Tot icon={<Wallet size={15} />} anim="hop" colour={NAV_STYLE["/"].c} label={t("newTax")} value={total.new_tax} />
+            <Tot icon={<CheckCircle2 size={15} />} anim="pop" colour="#6EE7B7" label={t("paid")} value={total.new_paid} />
+            <Tot icon={<Hourglass size={15} />} anim="bloom" colour="#B45309" label={t("pending")} value={total.new_pending} gold />
+            <Tot icon={<TrendingUp size={15} />} anim="grow" colour={NAV_STYLE["/reports"].c} label={t("progress")} value={pct(total.new_paid, total.new_tax)} plain suffix="%" />
           </div>
           {total.old_tax > 0 && (
-            <Link href="/old-tax" className="mb-5 grid grid-cols-3 gap-2 rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50 p-4 text-center transition hover:shadow-md">
-              <div className="col-span-3 text-left font-display font-bold text-amber-900">🕰️ {t("oldTaxBook")}</div>
+            <Link href="/old-tax" className="mb-5 block rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50 transition hover:shadow-md">
+              <motion.div {...hoverParent} className="grid grid-cols-3 gap-2 p-4 text-center">
+              <div className="col-span-3 flex items-center gap-2 text-left font-display font-bold text-amber-900">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl text-white shadow" style={{ background: `linear-gradient(135deg, ${NAV_STYLE["/old-tax"].c}, ${NAV_STYLE["/old-tax"].d})` }}>
+                  <AnimIcon href="/old-tax"><History size={17} /></AnimIcon>
+                </span>
+                {t("oldTaxBook")}
+              </div>
               <div><div className="text-[11px] text-amber-900/60">{t("oldTax")}</div><div className="font-bold text-amber-950">{rupees(total.old_tax)}</div></div>
               <div><div className="text-[11px] text-amber-900/60">{t("paid")}</div><div className="font-bold text-emerald-700">{rupees(total.old_paid)}</div></div>
               <div><div className="text-[11px] text-amber-900/60">{t("pending")}</div><div className="font-bold text-amber-700">{rupees(total.old_pending)}</div></div>
+              </motion.div>
             </Link>
           )}
           <motion.div variants={stagger} initial="hidden" animate="show" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {rows.map((k) => {
               const p = pct(Number(k.new_paid), Number(k.new_tax));
+              const pc = progressColour(p);
               return (
-                <motion.div key={k.id} variants={fadeUp} whileHover={{ y: -4 }} className="card relative overflow-hidden p-5">
-                  <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-gold-300/30 to-saffron-400/20" />
+                <motion.div key={k.id} variants={fadeUp} whileHover={{ y: -4 }} className="card relative overflow-hidden">
+                  <motion.div {...hoverParent} className="relative p-5" style={{ perspective: 200 }}>
+                  <span aria-hidden className="absolute inset-x-0 top-0 h-1.5" style={{ background: `linear-gradient(90deg, ${pc}, ${pc}55)` }} />
+                  <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full" style={{ background: `radial-gradient(circle, ${pc}33, ${pc}0D)` }} />
                   <div className="relative flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-display text-lg font-bold leading-tight text-maroon-800">{k.name}</h3>
-                      <div className="mt-1 flex items-center gap-1 text-xs text-amber-900/60">
-                        <Users size={13} /> {k.members} · {k.code}
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${NAV_STYLE["/kulams"].c}, ${NAV_STYLE["/kulams"].d})` }}>
+                        <AnimIcon href="/kulams"><Landmark size={22} /></AnimIcon>
+                      </span>
+                      <div>
+                        <h3 className="font-display text-lg font-bold leading-tight text-maroon-800">{k.name}</h3>
+                        <div className="mt-1 flex items-center gap-1 text-xs text-amber-900/60">
+                          <span style={{ color: NAV_STYLE["/members"].d }}><AnimIcon href="/members"><Users size={13} /></AnimIcon></span> {k.members} · {k.code}
+                        </div>
                       </div>
                     </div>
                     <div className={`font-display text-2xl font-extrabold ${p >= 75 ? "text-emerald-600" : p >= 50 ? "text-saffron-600" : "text-red-600"}`}>{p}%</div>
                   </div>
                   <Bar value={p} className="relative mt-3" />
                   <div className="relative mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="rounded-xl bg-white p-2 ring-1 ring-amber-100">
-                      <div className="text-amber-900/60">{t("newTax")}</div>
+                    <div className="rounded-xl bg-orange-50 p-2 ring-1 ring-orange-100">
+                      <div className="flex items-center justify-center gap-1 text-amber-900/60"><span className="text-orange-600"><AnimIcon anim="hop"><Wallet size={12} /></AnimIcon></span>{t("newTax")}</div>
                       <div className="font-bold text-maroon-900">{rupees(k.new_tax)}</div>
                     </div>
                     <div className="rounded-xl bg-emerald-50 p-2">
-                      <div className="text-emerald-800/70">{t("paid")}</div>
+                      <div className="flex items-center justify-center gap-1 text-emerald-800/70"><span className="text-emerald-600"><AnimIcon anim="pop"><CheckCircle2 size={12} /></AnimIcon></span>{t("paid")}</div>
                       <div className="font-bold text-emerald-700">{rupees(k.new_paid)}</div>
                     </div>
                     <div className="rounded-xl bg-red-50 p-2">
-                      <div className="text-red-800/70">{t("pending")}</div>
+                      <div className="flex items-center justify-center gap-1 text-red-800/70"><span className="text-red-600"><AnimIcon anim="bloom"><Hourglass size={12} /></AnimIcon></span>{t("pending")}</div>
                       <div className="font-bold text-red-600">{rupees(k.new_pending)}</div>
                     </div>
                   </div>
                   {Number(k.old_tax) > 0 && (
                     <div className="relative mt-2 flex items-center justify-between rounded-xl border border-dashed border-amber-300 bg-amber-50/70 px-3 py-2 text-xs">
-                      <span className="font-semibold text-amber-900">🕰️ {t("oldTax")} {rupees(k.old_tax)}</span>
+                      <span className="flex items-center gap-1 font-semibold text-amber-900"><span style={{ color: NAV_STYLE["/old-tax"].d }}><AnimIcon href="/old-tax"><History size={13} /></AnimIcon></span> {t("oldTax")} {rupees(k.old_tax)}</span>
                       <span className="font-bold text-amber-700">{t("pending")} {rupees(k.old_pending)}</span>
                     </div>
                   )}
                   <div className="relative mt-4 flex gap-2">
-                    <Link href={`/members?kulam=${k.id}`} className="btn btn-ghost flex-1 !py-2 text-sm">{t("members")}</Link>
+                    <Link href={`/members?kulam=${k.id}`} className="btn btn-ghost flex-1 !py-2 text-sm">
+                      <span style={{ color: NAV_STYLE["/members"].d }}><AnimIcon href="/members"><Users size={15} /></AnimIcon></span> {t("members")}
+                    </Link>
                     <ExportButtons compact label={k.name} choices={listChoices} onExport={(kind, c) => exportList(kind, k, c)} />
                   </div>
+                  </motion.div>
                 </motion.div>
               );
             })}
@@ -177,14 +199,24 @@ export default function KulamsPage() {
   );
 }
 
-function Tot({ label, value, gold, plain, suffix }: { label: string; value: number; gold?: boolean; plain?: boolean; suffix?: string }) {
+function Tot({ label, value, gold, plain, suffix, icon, anim, colour }: { label: string; value: number; gold?: boolean; plain?: boolean; suffix?: string; icon: React.ReactNode; anim: AnimName; colour: string }) {
   return (
-    <div className={`rounded-2xl p-3 ${gold ? "bg-gold-400 text-maroon-900" : "bg-white/10"}`}>
-      <div className={`text-xs ${gold ? "text-maroon-800" : "text-white/70"}`}>{label}</div>
+    <motion.div
+      {...hoverParent}
+      variants={{ rest: { y: 0 }, hover: { y: -3 } }}
+      className={`rounded-2xl p-3 ${gold ? "bg-gold-400 text-maroon-900" : "bg-white/10"}`}
+      style={{ perspective: 200 }}
+    >
+      <div className={`flex items-center gap-1.5 text-xs ${gold ? "text-maroon-800" : "text-white/70"}`}>
+        <span className="flex h-6 w-6 items-center justify-center rounded-lg" style={{ background: gold ? "rgba(255,255,255,.45)" : `${colour}33`, color: colour }}>
+          <AnimIcon anim={anim} origin={anim === "grow" ? "bottom" : "center"}>{icon}</AnimIcon>
+        </span>
+        {label}
+      </div>
       <div className="font-display text-xl font-extrabold">
         <CountUp value={value} prefix={plain ? "" : "₹"} />
         {suffix}
       </div>
-    </div>
+    </motion.div>
   );
 }

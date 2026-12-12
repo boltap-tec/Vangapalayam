@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Banknote, CalendarDays, CreditCard, Landmark, QrCode, Sun } from "lucide-react";
+import { ArrowRight, Banknote, CalendarDays, CreditCard, History, Landmark, QrCode, Sun } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
 import { useApp } from "@/components/Providers";
 import { AvatarCall } from "@/components/CallButton";
 import { MyTax } from "@/components/MyTax";
@@ -135,12 +136,15 @@ function Dashboard() {
       {totals.old > 0 && (
         <Link href="/old-tax" className="block">
           <motion.div
+            {...hoverParent}
             initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            variants={{ rest: { opacity: 1, y: 0 }, hover: { opacity: 1, y: -2 } }}
             className="flex flex-col gap-4 rounded-3xl border-2 border-dashed border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-4 transition sm:p-5 hover:shadow-lg sm:flex-row sm:items-center"
           >
             <div className="flex items-center gap-3 sm:w-56">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-200 text-2xl">🕰️</span>
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${NAV_STYLE["/old-tax"].c}, ${NAV_STYLE["/old-tax"].d})` }}>
+                <AnimIcon href="/old-tax"><History size={24} /></AnimIcon>
+              </span>
               <div>
                 <div className="font-display text-lg font-bold text-amber-900">{t("oldTaxBook")}</div>
                 <div className="text-xs text-amber-800/70">{op}% {t("collected")}</div>
@@ -151,27 +155,30 @@ function Dashboard() {
               <OldStat label={t("paid")} value={totals.oldPaid} />
               <OldStat label={t("pending")} value={totals.oldPending} strong />
             </div>
-            <ArrowRight className="hidden text-amber-700 sm:block" />
+            <AnimIcon anim="swipe"><ArrowRight className="hidden text-amber-700 sm:block" /></AnimIcon>
           </motion.div>
         </Link>
       )}
 
       {/* Quick stats */}
       <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <MiniStat icon={<Sun size={18} />} label={t("today")} value={today} tone="from-gold-300 to-saffron-400" />
-        <MiniStat icon={<CalendarDays size={18} />} label={t("thisWeek")} value={week} tone="from-saffron-300 to-saffron-500" />
-        <MiniStat icon={<Banknote size={18} />} label="Cash" value={modes.Cash || 0} tone="from-emerald-300 to-emerald-500" />
-        <MiniStat icon={<CreditCard size={18} />} label="Account" value={modes.Account || 0} tone="from-sky-300 to-sky-500" />
-        <MiniStat icon={<QrCode size={18} />} label="UPI" value={modes.UPI || 0} tone="from-violet-300 to-violet-500" />
+        <MiniStat anim="spin" icon={<Sun size={18} />} label={t("today")} value={today} tone="from-gold-300 to-saffron-400" />
+        <MiniStat anim="shake" icon={<CalendarDays size={18} />} label={t("thisWeek")} value={week} tone="from-saffron-300 to-saffron-500" />
+        <MiniStat anim="flip" icon={<Banknote size={18} />} label="Cash" value={modes.Cash || 0} tone="from-emerald-300 to-emerald-500" />
+        <MiniStat anim="slide" icon={<CreditCard size={18} />} label="Account" value={modes.Account || 0} tone="from-sky-300 to-sky-500" />
+        <MiniStat anim="pop" icon={<QrCode size={18} />} label="UPI" value={modes.UPI || 0} tone="from-violet-300 to-violet-500" />
       </motion.div>
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Kulam progress */}
         <section className="card p-4 sm:p-5 lg:col-span-3">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-maroon-800">
-              <Landmark size={20} className="text-saffron-600" /> {t("kulams")}
-            </h2>
+            <motion.h2 {...hoverParent} className="flex items-center gap-2 font-display text-xl font-bold text-maroon-800">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: `${NAV_STYLE["/kulams"].d}1A`, color: NAV_STYLE["/kulams"].d }}>
+                <AnimIcon href="/kulams"><Landmark size={18} /></AnimIcon>
+              </span>
+              {t("kulams")}
+            </motion.h2>
             <Link href="/kulams" className="flex items-center gap-1 text-sm font-semibold text-saffron-600">
               {t("all")} <ArrowRight size={16} />
             </Link>
@@ -251,14 +258,19 @@ function HeroStat({ label, value, gold }: { label: string; value: number; gold?:
   );
 }
 
-function MiniStat({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: number; tone: string }) {
+function MiniStat({ icon, label, value, tone, anim }: { icon: React.ReactNode; label: string; value: number; tone: string; anim: AnimName }) {
+  // fadeUp handles the entrance; the inner wrapper owns hover so the two don't fight.
   return (
-    <motion.div variants={fadeUp} whileHover={{ y: -3 }} className="card p-4">
-      <div className={`mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow`}>{icon}</div>
-      <div className="text-xs text-amber-900/60">{label}</div>
-      <div className="money font-display text-base font-extrabold text-maroon-900 sm:text-lg">
-        <CountUp value={value} />
-      </div>
+    <motion.div variants={fadeUp} className="card p-0">
+      <motion.div {...hoverParent} variants={{ rest: { y: 0 }, hover: { y: -3 } }} className="p-4" style={{ perspective: 200 }}>
+        <div className={`mb-2 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow`}>
+          <AnimIcon anim={anim}>{icon}</AnimIcon>
+        </div>
+        <div className="text-xs text-amber-900/60">{label}</div>
+        <div className="money font-display text-base font-extrabold text-maroon-900 sm:text-lg">
+          <CountUp value={value} />
+        </div>
+      </motion.div>
     </motion.div>
   );
 }

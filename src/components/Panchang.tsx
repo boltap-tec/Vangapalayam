@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowRight, CalendarDays, Flower2, Sparkles } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent } from "./AnimIcon";
 import { useApp } from "./Providers";
 import {
   FLAGS,
@@ -297,13 +298,13 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
     <div className={className}>
     <Link href="/calendar" className="block">
       <motion.div
+        {...hoverParent}
         initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        whileHover={{ y: -2 }}
+        variants={{ rest: { opacity: 1, y: 0 }, hover: { opacity: 1, y: -2 } }}
         className="flex items-center gap-3 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-3.5 shadow-sm sm:p-4"
       >
         <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-500 to-maroon-600 text-white shadow">
-          <CalendarDays size={18} />
+          <AnimIcon href="/calendar"><CalendarDays size={18} /></AnimIcon>
           <div className="font-display text-lg font-extrabold leading-none">{d.tamil.day}</div>
         </div>
         <div className="min-w-0 flex-1">
@@ -325,17 +326,31 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
             </div>
           )}
         </div>
-        <ArrowRight size={18} className="shrink-0 text-saffron-600" />
+        <AnimIcon anim="swipe"><ArrowRight size={18} className="shrink-0 text-saffron-600" /></AnimIcon>
       </motion.div>
     </Link>
     <div className="mt-2 grid gap-2 sm:grid-cols-2">
-      <Link href="/rasi" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
-        <span>✨ {L("இன்றைய ராசி பலன்", "Today's rasi palan")}</span>
-        <ArrowRight size={16} />
+      <Link href="/rasi" className="block rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 text-sm font-bold text-white shadow-sm">
+        <motion.span {...hoverParent} className="flex items-center justify-between gap-2 px-3 py-2">
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20" style={{ color: NAV_STYLE["/rasi"].c }}>
+              <AnimIcon href="/rasi"><Sparkles size={18} /></AnimIcon>
+            </span>
+            {L("இன்றைய ராசி பலன்", "Today's rasi palan")}
+          </span>
+          <AnimIcon anim="swipe"><ArrowRight size={16} /></AnimIcon>
+        </motion.span>
       </Link>
-      <Link href="/life" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm">
-        <span>🕯️ {L("இறப்பு / பிறப்பு கணிப்பு", "Death / birth calculator")}</span>
-        <ArrowRight size={16} />
+      <Link href="/life" className="block rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-700 text-sm font-bold text-white shadow-sm">
+        <motion.span {...hoverParent} className="flex items-center justify-between gap-2 px-3 py-2">
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20" style={{ color: NAV_STYLE["/life"].c }}>
+              <AnimIcon href="/life"><Flower2 size={18} /></AnimIcon>
+            </span>
+            {L("இறப்பு / பிறப்பு கணிப்பு", "Death / birth calculator")}
+          </span>
+          <AnimIcon anim="swipe"><ArrowRight size={16} /></AnimIcon>
+        </motion.span>
       </Link>
     </div>
     </div>

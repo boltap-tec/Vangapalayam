@@ -4,7 +4,21 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { TrendingUp, Hourglass, History, UserX, BadgeIndianRupee, Users2 } from "lucide-react";
+import { TrendingUp, Hourglass, History, UserX, BadgeIndianRupee, Users2, Ban, CheckCircle2, Wallet } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
+
+/** Gradient colours (light → deep) for each tile / section icon. */
+const TONE = {
+  gold: ["#FDE047", "#EA580C"],
+  cyan: [NAV_STYLE["/reports"].c, NAV_STYLE["/reports"].d],
+  sky: [NAV_STYLE["/members"].c, NAV_STYLE["/members"].d],
+  amber: ["#FCD34D", "#B45309"],
+  indigo: [NAV_STYLE["/old-tax"].c, NAV_STYLE["/old-tax"].d],
+  red: ["#FCA5A5", "#DC2626"],
+  emerald: ["#6EE7B7", "#047857"],
+} as const;
+type Tone = keyof typeof TONE;
+const grad = (t: Tone) => `linear-gradient(135deg, ${TONE[t][0]}, ${TONE[t][1]})`;
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
@@ -229,19 +243,19 @@ export default function ReportsPage() {
         <div className="space-y-6">
           {/* Headline numbers */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Tile icon={<BadgeIndianRupee size={18} />} label={L("இந்த காலத்தில் வசூல்", "Collected in period")} value={<CountUp value={r.total} />} strong />
-            <Tile icon={<TrendingUp size={18} />} label={L("ரசீதுகள் / சராசரி", "Receipts / average")} value={<>{r.receipts} <span className="text-base text-amber-900/50">· {rupees(r.receipts ? r.total / r.receipts : 0)}</span></>} />
-            <Tile icon={<Users2 size={18} />} label={L("செலுத்திய குடும்பங்கள்", "Families who paid")} value={<>{r.payers}<span className="text-base text-amber-900/50"> / {r.ms.length}</span></>} />
-            <Tile icon={<Hourglass size={18} />} label={L("புதிய வரி நிலுவை", "New tax pending")} value={<CountUp value={r.pendingTotal} />} />
+            <Tile tone="gold" anim="flip" icon={<BadgeIndianRupee size={18} />} label={L("இந்த காலத்தில் வசூல்", "Collected in period")} value={<CountUp value={r.total} />} strong />
+            <Tile tone="cyan" anim="grow" icon={<TrendingUp size={18} />} label={L("ரசீதுகள் / சராசரி", "Receipts / average")} value={<>{r.receipts} <span className="text-base text-amber-900/50">· {rupees(r.receipts ? r.total / r.receipts : 0)}</span></>} />
+            <Tile tone="sky" anim="wave" icon={<Users2 size={18} />} label={L("செலுத்திய குடும்பங்கள்", "Families who paid")} value={<>{r.payers}<span className="text-base text-amber-900/50"> / {r.ms.length}</span></>} />
+            <Tile tone="amber" anim="bloom" icon={<Hourglass size={18} />} label={L("புதிய வரி நிலுவை", "New tax pending")} value={<CountUp value={r.pendingTotal} />} />
           </div>
 
           <div className="grid gap-6">
             {/* Old tax */}
-            <Section icon={<History size={20} />} title={L("பழைய வரி நிலை (தனி கணக்கு)", "Old tax status (separate ledger)")}>
+            <Section tone="indigo" anim="rewind" icon={<History size={20} />} title={L("பழைய வரி நிலை (தனி கணக்கு)", "Old tax status (separate ledger)")}>
               <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
-                <MiniNum label={L("மொத்த பழைய வரி", "Old tax total")} value={r.oldTotal} />
-                <MiniNum label={L("வசூலானது", "Cleared")} value={r.oldCleared} tone="text-emerald-700" />
-                <MiniNum label={L("இன்னும் நிலுவை", "Still due")} value={r.oldTotal - r.oldCleared} tone="text-red-600" />
+                <MiniNum icon={<Wallet size={12} />} anim="hop" iconTone="text-indigo-600" label={L("மொத்த பழைய வரி", "Old tax total")} value={r.oldTotal} />
+                <MiniNum icon={<CheckCircle2 size={12} />} anim="pop" iconTone="text-emerald-600" label={L("வசூலானது", "Cleared")} value={r.oldCleared} tone="text-emerald-700" />
+                <MiniNum icon={<Hourglass size={12} />} anim="bloom" iconTone="text-red-600" label={L("இன்னும் நிலுவை", "Still due")} value={r.oldTotal - r.oldCleared} tone="text-red-600" />
               </div>
               <div className="mt-3 h-3 overflow-hidden rounded-full bg-amber-100">
                 <motion.div className="h-full rounded-full" style={{ background: STATUS_COLORS.good }} initial={{ width: 0 }} animate={{ width: `${pct(r.oldCleared, r.oldTotal)}%` }} transition={{ duration: 0.9 }} />
@@ -261,12 +275,12 @@ export default function ReportsPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Top pending */}
-            <Section icon={<Hourglass size={20} />} title={L("அதிக நிலுவை – முதல் 15", "Highest pending – top 15")}>
+            <Section tone="amber" anim="bloom" icon={<Hourglass size={20} />} title={L("அதிக நிலுவை – முதல் 15", "Highest pending – top 15")}>
               <PeopleList rows={r.topPending.map((m) => ({ m, right: rupees(m.new_pending), sub: m.last_paid_on ? `${L("கடைசி", "Last")}: ${fmtDate(m.last_paid_on)}` : L("இதுவரை இல்லை", "Never paid") }))} />
             </Section>
 
             {/* Dormant */}
-            <Section icon={<UserX size={20} />} title={L("6 மாதமாக செலுத்தாதவர்கள்", "No payment in 6 months")} badge={r.dormant.length}>
+            <Section tone="red" anim="shake" icon={<UserX size={20} />} title={L("6 மாதமாக செலுத்தாதவர்கள்", "No payment in 6 months")} badge={r.dormant.length}>
               <PeopleList
                 rows={r.dormant.slice(0, 15).map((m) => ({ m, right: rupees(m.new_pending), sub: m.last_paid_on ? `${L("கடைசி", "Last")}: ${fmtDate(m.last_paid_on)}` : L("இதுவரை இல்லை", "Never paid") }))}
                 more={r.dormant.length - 15}
@@ -275,7 +289,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Payment status — who has not paid (left) and who has fully paid (right) */}
-          <Section icon={<Users2 size={20} />} title={L("புதிய வரி செலுத்திய நிலை", "New tax payment status")}>
+          <Section tone="emerald" anim="wave" icon={<Users2 size={20} />} title={L("புதிய வரி செலுத்திய நிலை", "New tax payment status")}>
             <SegmentBar
               segments={[
                 { label: L("முழுவதும் செலுத்தப்பட்டது", "Fully paid"), value: r.full.length, color: STATUS_COLORS.good, icon: "✅" },
@@ -284,9 +298,10 @@ export default function ReportsPage() {
               ]}
             />
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
-              <div className="rounded-2xl bg-red-50/50 p-2.5 ring-1 ring-red-100">
+              <motion.div {...hoverParent} className="rounded-2xl bg-red-50/50 p-2.5 ring-1 ring-red-100">
                 <h3 className="flex items-center gap-2 font-display font-bold text-red-700">
-                  ⛔ {L("செலுத்த வேண்டியவர்கள்", "Yet to pay")}
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white shadow" style={{ background: grad("red") }}><AnimIcon anim="shake"><Ban size={15} /></AnimIcon></span>
+                  {L("செலுத்த வேண்டியவர்கள்", "Yet to pay")}
                   <span className="ml-auto rounded-full bg-red-100 px-2.5 py-0.5 text-sm">{r.none.length + r.partial.length}</span>
                 </h3>
                 <div className="max-h-[520px] overflow-y-auto overflow-x-hidden pr-1">
@@ -300,10 +315,11 @@ export default function ReportsPage() {
                       }))}
                   />
                 </div>
-              </div>
-              <div className="rounded-2xl bg-emerald-50/50 p-2.5 ring-1 ring-emerald-100">
+              </motion.div>
+              <motion.div {...hoverParent} className="rounded-2xl bg-emerald-50/50 p-2.5 ring-1 ring-emerald-100">
                 <h3 className="flex items-center gap-2 font-display font-bold text-emerald-700">
-                  ✅ {L("முழுவதும் செலுத்தியவர்கள்", "Fully paid")}
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg text-white shadow" style={{ background: grad("emerald") }}><AnimIcon anim="pop"><CheckCircle2 size={15} /></AnimIcon></span>
+                  {L("முழுவதும் செலுத்தியவர்கள்", "Fully paid")}
                   <span className="ml-auto rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm">{r.full.length}</span>
                 </h3>
                 <div className="max-h-[520px] overflow-y-auto overflow-x-hidden pr-1">
@@ -315,7 +331,7 @@ export default function ReportsPage() {
                       .map((m) => ({ m, right: rupees(m.new_paid), sub: m.last_paid_on ? `${L("கடைசி", "Last")}: ${fmtDate(m.last_paid_on)}` : undefined }))}
                   />
                 </div>
-              </div>
+              </motion.div>
             </div>
           </Section>
 
@@ -325,32 +341,50 @@ export default function ReportsPage() {
   );
 }
 
-function Section({ icon, title, children, badge }: { icon: React.ReactNode; title: string; children: React.ReactNode; badge?: number }) {
+function Section({ icon, title, children, badge, tone, anim }: { icon: React.ReactNode; title: string; children: React.ReactNode; badge?: number; tone: Tone; anim: AnimName }) {
   return (
-    <motion.section initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} className="card p-4 sm:p-5">
-      <h2 className="mb-4 flex items-center gap-2 font-display text-base sm:text-lg font-bold text-maroon-800">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-400 to-maroon-600 text-white">{icon}</span>
-        {title}
-        {badge !== undefined && <span className="ml-auto rounded-full bg-red-100 px-2.5 py-0.5 text-sm text-red-700">{badge}</span>}
-      </h2>
-      {children}
+    <motion.section initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} className="card relative overflow-hidden">
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1.5" style={{ background: `linear-gradient(90deg, ${TONE[tone][1]}, ${TONE[tone][0]}88)` }} />
+      <motion.div {...hoverParent} className="p-4 sm:p-5" style={{ perspective: 200 }}>
+        <h2 className="mb-4 flex items-center gap-2 font-display text-base sm:text-lg font-bold text-maroon-800">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow" style={{ background: grad(tone) }}>
+            <AnimIcon anim={anim} origin={anim === "grow" ? "bottom" : "center"}>{icon}</AnimIcon>
+          </span>
+          {title}
+          {badge !== undefined && <span className="ml-auto rounded-full bg-red-100 px-2.5 py-0.5 text-sm text-red-700">{badge}</span>}
+        </h2>
+        {children}
+      </motion.div>
     </motion.section>
   );
 }
 
-function Tile({ icon, label, value, strong }: { icon: React.ReactNode; label: string; value: React.ReactNode; strong?: boolean }) {
+function Tile({ icon, label, value, strong, tone, anim }: { icon: React.ReactNode; label: string; value: React.ReactNode; strong?: boolean; tone: Tone; anim: AnimName }) {
   return (
-    <div className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
-      <div className={`flex items-center gap-1.5 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>{icon} {label}</div>
+    <motion.div
+      {...hoverParent}
+      variants={{ rest: { y: 0 }, hover: { y: -3 } }}
+      className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}
+      style={{ perspective: 200 }}
+    >
+      <div className={`flex items-center gap-2 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow" style={{ background: grad(tone) }}>
+          <AnimIcon anim={anim} origin={anim === "grow" ? "bottom" : "center"}>{icon}</AnimIcon>
+        </span>
+        {label}
+      </div>
       <div className={`money mt-1 font-display text-lg font-extrabold sm:text-2xl ${strong ? "text-gold-300" : "text-maroon-900"}`}>{value}</div>
-    </div>
+    </motion.div>
   );
 }
 
-function MiniNum({ label, value, tone = "text-maroon-900" }: { label: string; value: number; tone?: string }) {
+function MiniNum({ label, value, tone = "text-maroon-900", icon, anim, iconTone }: { label: string; value: number; tone?: string; icon: React.ReactNode; anim: AnimName; iconTone: string }) {
   return (
     <div className="rounded-2xl bg-white px-1.5 py-2.5 ring-1 ring-amber-100 sm:p-3">
-      <div className="text-[11px] leading-tight text-amber-900/60">{label}</div>
+      <div className="flex items-center justify-center gap-1 text-[11px] leading-tight text-amber-900/60">
+        <span className={iconTone}><AnimIcon anim={anim}>{icon}</AnimIcon></span>
+        {label}
+      </div>
       <div className={`money mt-1 font-display text-[13px] font-extrabold sm:text-lg ${tone}`}>{rupees(value)}</div>
     </div>
   );

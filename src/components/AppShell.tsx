@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   Home,
   Users,
@@ -31,8 +31,33 @@ import { NoticeBell, NoticeCenter } from "./Notices";
 import { DesignerCredit } from "@/components/DesignerCredit";
 import { trackNav } from "@/lib/nav";
 import { BackLink } from "./BackLink";
+import { NAV_STYLE, iconVariants } from "./AnimIcon";
 import { supabase } from "@/lib/supabase";
 import { seenKey } from "@/lib/board";
+
+
+/** Coloured tile + icon that plays its own animation when the parent link is hovered/tapped. */
+function NavIcon({ n, size, light, active }: { n: NavItem; size: number; light?: boolean; active?: boolean }) {
+  const s = NAV_STYLE[n.href] ?? { c: "#FDE68A", d: "#B45309" };
+  const col = light ? (active ? "#fff" : s.d) : s.c;
+  return (
+    <span
+      className="relative flex shrink-0 items-center justify-center rounded-xl transition-shadow duration-300"
+      style={{
+        width: size + 16,
+        height: size + 16,
+        background: light ? (active ? "rgba(255,255,255,.18)" : `${s.d}1A`) : active ? `${s.c}40` : `${s.c}26`,
+        boxShadow: active && !light ? `0 0 16px 2px ${s.c}66` : undefined,
+        color: col,
+        perspective: 200,
+      }}
+    >
+      <motion.span variants={iconVariants(n.href)} style={{ display: "flex", transformOrigin: n.href === "/reports" ? "bottom" : "center" }}>
+        <n.icon size={size} />
+      </motion.span>
+    </span>
+  );
+}
 
 interface NavItem {
   href: string;
@@ -119,28 +144,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : nav.filter((n) => !["/calendar", "/life", "/rasi"].includes(n.href)); // members reach these from the home-page cards
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen md:flex">
       {/* Sidebar (desktop) */}
       <aside className="no-print sticky top-0 hidden h-screen w-72 shrink-0 flex-col temple-gradient text-white md:flex">
         <Brand />
         <nav className="mt-2 flex-1 space-y-1 overflow-y-auto px-3">
-          {nav.map((n) => {
+          {nav.map((n, i) => {
             const active = isActive(n.href);
             return (
-              <Link key={n.href} href={n.href} className="relative block">
-                {active && (
+              <motion.div
+                key={n.href}
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.04 * i, type: "spring", damping: 22, stiffness: 260 }}
+              >
+                <Link href={n.href} className="relative block">
+                  {active && (
+                    <motion.span
+                      layoutId="side-active"
+                      className="absolute inset-0 rounded-2xl bg-white/15 ring-1 ring-gold-300/40"
+                      transition={{ type: "spring", damping: 28, stiffness: 320 }}
+                    />
+                  )}
                   <motion.span
-                    layoutId="side-active"
-                    className="absolute inset-0 rounded-2xl bg-white/15 ring-1 ring-gold-300/40"
-                    transition={{ type: "spring", damping: 28, stiffness: 320 }}
-                  />
-                )}
-                <span className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold ${active ? "text-gold-300" : "text-white/85 hover:text-white"}`}>
-                  <n.icon size={20} />
-                  {t(n.key)}
-                  {!!n.badge && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">{n.badge}</span>}
-                </span>
-              </Link>
+                    initial="rest"
+                    animate="rest"
+                    whileHover="hover"
+                    whileTap="hover"
+                    className={`relative flex items-center gap-3 rounded-2xl px-3 py-2 font-semibold transition-colors hover:bg-white/5 ${active ? "text-gold-300" : "text-white/85 hover:text-white"}`}
+                  >
+                    <NavIcon n={n} size={19} active={active} />
+                    {t(n.key)}
+                    {!!n.badge && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">{n.badge}</span>}
+                  </motion.span>
+                </Link>
+              </motion.div>
             );
           })}
         </nav>
@@ -267,10 +306,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       onClick={() => setMoreOpen(false)}
                       className={`flex flex-col items-center gap-2 rounded-2xl p-4 text-center text-sm font-semibold ${isActive(n.href) ? "bg-maroon-600 text-white" : "bg-white text-maroon-800 shadow-sm"}`}
                     >
-                      <span className="relative">
-                        <n.icon size={24} />
+                      <motion.span className="relative" initial="rest" animate="rest" whileHover="hover" whileTap="hover">
+                        <NavIcon n={n} size={22} light active={isActive(n.href)} />
                         {!!n.badge && <span className="absolute -right-3 -top-2 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{n.badge}</span>}
-                      </span>
+                      </motion.span>
                       {t(n.key)}
                     </Link>
                   ))}
@@ -287,6 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <PasswordPrompt />
       <NoticeCenter open={noticesOpen} setOpen={setNoticesOpen} />
     </div>
+    </MotionConfig>
   );
 }
 
@@ -294,10 +334,12 @@ function BottomLink({ n, active, label }: { n: NavItem; active: boolean; label: 
   return (
     <Link href={n.href} className="relative flex w-16 flex-col items-center py-1.5">
       {active && <motion.span layoutId="bottom-active" className="absolute -top-1.5 h-1 w-8 rounded-full bg-saffron-500" />}
-      <span className="relative">
-        <n.icon size={22} className={active ? "text-maroon-700" : "text-amber-900/50"} />
+      <motion.span className="relative flex" initial="rest" animate={active ? "hover" : "rest"} whileTap="hover" style={{ color: active ? NAV_STYLE[n.href]?.d : "rgba(120,53,15,.5)" }}>
+        <motion.span variants={iconVariants(n.href)} style={{ display: "flex" }}>
+          <n.icon size={22} />
+        </motion.span>
         {!!n.badge && <span className="absolute -right-2.5 -top-1.5 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{n.badge}</span>}
-      </span>
+      </motion.span>
       <span className={`mt-0.5 text-[11px] font-semibold ${active ? "text-maroon-700" : "text-amber-900/60"}`}>{label}</span>
     </Link>
   );

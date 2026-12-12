@@ -4,7 +4,11 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, UserPlus, CheckCircle2 } from "lucide-react";
+import { Search, UserPlus, CheckCircle2, Hourglass, Ban, History } from "lucide-react";
+import { AnimIcon, NAV_STYLE, hoverParent } from "@/components/AnimIcon";
+
+/** Accent colour for a member card, by new-tax payment status. */
+const STATUS_COLOUR = { paid: "#059669", partly: "#D97706", unpaid: "#DC2626" } as const;
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
@@ -180,9 +184,9 @@ function Members() {
           <>
             <ExportButtons onExport={doExport} />
             {(profile?.role === "super" || profile?.role === "admin") && (
-              <button onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">
-                <UserPlus size={16} /> {t("addMember")}
-              </button>
+              <motion.button {...hoverParent} onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">
+                <AnimIcon href="/members"><UserPlus size={16} /></AnimIcon> {t("addMember")}
+              </motion.button>
             )}
           </>
         }
@@ -220,8 +224,13 @@ function Members() {
         <Empty text={failed ? t("loadFailed") : t("noResults")} />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {list.slice(0, limit).map((m, i) => (
-            <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }} className="card flex items-center gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-lg">
+          {list.slice(0, limit).map((m, i) => {
+            const st = Number(m.new_pending) <= 0 ? "paid" : Number(m.new_paid) > 0 ? "partly" : "unpaid";
+            const accent = staff && m.new_tax !== undefined ? STATUS_COLOUR[st] : NAV_STYLE["/members"].d;
+            return (
+            <motion.div key={m.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }} className="card relative overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+              <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${accent}, ${accent}66)` }} />
+              <motion.div {...hoverParent} className="flex items-center gap-3 p-3.5 pl-4" style={{ perspective: 200 }}>
               <AvatarCall name={m.name} path={m.photo_path} phone={m.phone} size={54} href={`/members/${m.id}`} onClick={rememberScroll} />
               <Link href={`/members/${m.id}`} onClick={rememberScroll} className="flex min-w-0 flex-1 items-center gap-3 pl-1">
                 <div className="min-w-0 flex-1">
@@ -233,15 +242,15 @@ function Members() {
                     <div className="mt-1 flex flex-wrap gap-1">
                       {Number(m.new_pending) <= 0 ? (
                         <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                          <CheckCircle2 size={12} /> {t("fullyPaid")}
+                          <AnimIcon anim="pop"><CheckCircle2 size={12} /></AnimIcon> {t("fullyPaid")}
                         </span>
                       ) : Number(m.new_paid) > 0 ? (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-300">
-                          ⏳ {t("partPaid")}
+                        <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-300">
+                          <AnimIcon anim="bloom"><Hourglass size={12} /></AnimIcon> {t("partPaid")}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
-                          ⛔ {t("notPaid")}
+                        <span className="flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200">
+                          <AnimIcon anim="shake"><Ban size={12} /></AnimIcon> {t("notPaid")}
                         </span>
                       )}
                       {Number(m.new_pending) > 0 && (
@@ -250,16 +259,18 @@ function Members() {
                         </span>
                       )}
                       {Number(m.old_tax) > 0 && (
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${Number(m.old_pending) > 0 ? "bg-amber-50 text-amber-800 ring-amber-300" : "bg-emerald-50 text-emerald-700 ring-emerald-200"}`}>
-                          🕰️ {t("oldTax")}: {Number(m.old_pending) <= 0 ? t("fullyPaid") : `${t("pending")} ${rupees(m.old_pending)}`}
+                        <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${Number(m.old_pending) > 0 ? "bg-amber-50 text-amber-800 ring-amber-300" : "bg-emerald-50 text-emerald-700 ring-emerald-200"}`}>
+                          <AnimIcon href="/old-tax"><History size={12} /></AnimIcon> {t("oldTax")}: {Number(m.old_pending) <= 0 ? t("fullyPaid") : `${t("pending")} ${rupees(m.old_pending)}`}
                         </span>
                       )}
                     </div>
                   )}
                 </div>
               </Link>
+              </motion.div>
             </motion.div>
-          ))}
+            );
+          })}
         </div>
       )}
       {list.length > limit && (

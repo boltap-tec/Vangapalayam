@@ -4,6 +4,24 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-react";
+import { AnimIcon, hoverParent, type AnimName } from "@/components/AnimIcon";
+
+/** Colour, icon and hover animation per payment mode (same colours as the home page stats). */
+const MODE: Record<string, { c: string; bg: string; tone: string; Icon: typeof Banknote; a: AnimName }> = {
+  Cash: { c: "#047857", bg: "#D1FAE5", tone: "from-emerald-300 to-emerald-500", Icon: Banknote, a: "flip" },
+  Account: { c: "#0369A1", bg: "#E0F2FE", tone: "from-sky-300 to-sky-500", Icon: CreditCard, a: "slide" },
+  UPI: { c: "#6D28D9", bg: "#EDE9FE", tone: "from-violet-300 to-violet-500", Icon: QrCode, a: "pop" },
+};
+const modeOf = (m: string) => MODE[m] ?? MODE.Cash;
+
+function ModePill({ mode }: { mode: string }) {
+  const s = modeOf(mode);
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: s.bg, color: s.c }}>
+      <AnimIcon anim={s.a}><s.Icon size={12} /></AnimIcon> {mode}
+    </span>
+  );
+}
 import { useApp } from "@/components/Providers";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CallButton, WithCall } from "@/components/CallButton";
@@ -206,10 +224,10 @@ function Receipts() {
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Sum icon={<Sigma size={18} />} label="Total" value={sums.total} strong />
-        <Sum icon={<Banknote size={18} />} label="Cash" value={sums.Cash} />
-        <Sum icon={<CreditCard size={18} />} label="Account" value={sums.Account} />
-        <Sum icon={<QrCode size={18} />} label="UPI" value={sums.UPI} />
+        <Sum icon={<Sigma size={18} />} anim="twinkle" tone="from-gold-300 to-saffron-500" label="Total" value={sums.total} strong />
+        <Sum icon={<Banknote size={18} />} anim={MODE.Cash.a} tone={MODE.Cash.tone} label="Cash" value={sums.Cash} />
+        <Sum icon={<CreditCard size={18} />} anim={MODE.Account.a} tone={MODE.Account.tone} label="Account" value={sums.Account} />
+        <Sum icon={<QrCode size={18} />} anim={MODE.UPI.a} tone={MODE.UPI.tone} label="UPI" value={sums.UPI} />
       </div>
 
       <div className={`transition-opacity ${refreshing && !cached && rows ? "pointer-events-none opacity-50" : ""}`}>
@@ -221,24 +239,42 @@ function Receipts() {
         <>
           {/* Mobile cards */}
           <div className="space-y-2 md:hidden">
-            {list.slice(0, limit).map((r) => (
-              <div key={r.id} className="card flex items-center gap-3 p-3.5">
-                <WithCall phone={r.member_phone} name={r.member_name} size={48}>
-                  <div className="flex h-12 w-12 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-100 to-amber-50 text-maroon-800">
-                    <span className="text-[9px] font-semibold">#</span>
-                    <span className="-mt-1 text-sm font-extrabold">{r.receipt_no}</span>
-                  </div>
-                </WithCall>
-                <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1 pl-1">
-                  <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
-                  <div className="truncate text-xs text-amber-900/55">{fmtDate(r.paid_on)} · {r.ref_number} · {r.mode}</div>
-                </Link>
-                <div className="money shrink-0 font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
-                {profile?.role === "super" && (
-                  <button onClick={() => setEdit(r)} className="shrink-0 p-1.5 text-maroon-700" aria-label="edit"><Pencil size={16} /></button>
-                )}
-              </div>
-            ))}
+            {list.slice(0, limit).map((r, i) => {
+              const ms = modeOf(r.mode);
+              return (
+              <motion.div
+                key={r.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(i, 12) * 0.025 }}
+                className="card relative overflow-hidden"
+              >
+                <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${ms.c}, ${ms.c}55)` }} />
+                <motion.div {...hoverParent} className="flex items-center gap-3 p-3.5 pl-4" style={{ perspective: 200 }}>
+                  <WithCall phone={r.member_phone} name={r.member_name} size={48}>
+                    <AnimIcon href="/receipts">
+                      <div className="flex h-12 w-12 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-100 to-amber-50 text-maroon-800 ring-1 ring-violet-200">
+                        <span className="text-[9px] font-semibold">#</span>
+                        <span className="-mt-1 text-sm font-extrabold">{r.receipt_no}</span>
+                      </div>
+                    </AnimIcon>
+                  </WithCall>
+                  <Link href={`/members/${r.member_id}`} className="min-w-0 flex-1 pl-1">
+                    <div className="truncate font-semibold text-maroon-900">{r.member_name}</div>
+                    <div className="flex items-center gap-1.5 truncate text-xs text-amber-900/55">
+                      {fmtDate(r.paid_on)} · {r.ref_number} <ModePill mode={r.mode} />
+                    </div>
+                  </Link>
+                  <div className="money shrink-0 font-display font-extrabold text-emerald-700">{rupees(r.amount)}</div>
+                  {profile?.role === "super" && (
+                    <button onClick={() => setEdit(r)} className="shrink-0 p-1.5 text-maroon-700" aria-label="edit">
+                      <AnimIcon anim="wave"><Pencil size={16} /></AnimIcon>
+                    </button>
+                  )}
+                </motion.div>
+              </motion.div>
+              );
+            })}
           </div>
           {/* Desktop table */}
           <div className="card hidden overflow-hidden md:block">
@@ -257,7 +293,13 @@ function Receipts() {
               </thead>
               <tbody>
                 {list.slice(0, limit).map((r, i) => (
-                  <motion.tr key={r.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i, 20) * 0.015 }} className="border-t border-amber-100 hover:bg-amber-50/60">
+                  <motion.tr
+                    key={r.id}
+                    {...hoverParent}
+                    initial={{ opacity: 0 }}
+                    variants={{ rest: { opacity: 1, transition: { delay: Math.min(i, 20) * 0.015 } }, hover: { opacity: 1 } }}
+                    style={{ boxShadow: `inset 4px 0 0 ${modeOf(r.mode).c}` }}
+                    className="border-t border-amber-100 hover:bg-amber-50/60">
                     <td className="p-3 font-bold text-maroon-800">{r.receipt_no}</td>
                     <td className="p-3">{fmtDate(r.paid_on)}</td>
                     <td className="p-3">
@@ -271,10 +313,10 @@ function Receipts() {
                     </td>
                     <td className="p-3 text-amber-900/70">{r.kulam_name}</td>
                     <td className="p-3 text-right font-display text-base font-extrabold text-emerald-700">{rupees(r.amount)}</td>
-                    <td className="p-3"><span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold">{r.mode}</span></td>
+                    <td className="p-3"><ModePill mode={r.mode} /></td>
                     <td className="p-3 text-xs text-amber-900/60">{r.collector_name}</td>
                     {profile?.role === "super" && (
-                      <td className="p-3"><button onClick={() => setEdit(r)} className="rounded-full p-1.5 text-maroon-700 hover:bg-amber-100" aria-label="edit"><Pencil size={16} /></button></td>
+                      <td className="p-3"><button onClick={() => setEdit(r)} className="rounded-full p-1.5 text-maroon-700 hover:bg-amber-100" aria-label="edit"><AnimIcon anim="wave"><Pencil size={16} /></AnimIcon></button></td>
                     )}
                   </motion.tr>
                 ))}
@@ -292,11 +334,21 @@ function Receipts() {
   );
 }
 
-function Sum({ icon, label, value, strong }: { icon: React.ReactNode; label: string; value: number; strong?: boolean }) {
+function Sum({ icon, label, value, strong, tone, anim }: { icon: React.ReactNode; label: string; value: number; strong?: boolean; tone: string; anim: AnimName }) {
   return (
-    <div className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}>
-      <div className={`flex items-center gap-1.5 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>{icon} {label}</div>
-      <div className={`money font-display text-base font-extrabold sm:text-xl ${strong ? "text-gold-300" : "text-maroon-900"}`}>{rupees(value)}</div>
-    </div>
+    <motion.div
+      {...hoverParent}
+      variants={{ rest: { y: 0 }, hover: { y: -3 } }}
+      className={`rounded-2xl p-3 sm:p-4 ${strong ? "temple-gradient text-white shadow-lg" : "card"}`}
+      style={{ perspective: 200 }}
+    >
+      <div className={`flex items-center gap-2 text-xs ${strong ? "text-white/75" : "text-amber-900/60"}`}>
+        <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow`}>
+          <AnimIcon anim={anim}>{icon}</AnimIcon>
+        </span>
+        {label}
+      </div>
+      <div className={`money mt-1 font-display text-base font-extrabold sm:text-xl ${strong ? "text-gold-300" : "text-maroon-900"}`}>{rupees(value)}</div>
+    </motion.div>
   );
 }
