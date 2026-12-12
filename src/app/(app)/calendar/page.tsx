@@ -5,32 +5,34 @@ import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import Link from "next/link";
-import { DayChips, DaySheet, engMonth } from "@/components/Panchang";
+import { DayChips, DaySheet, engMonth, saveSpecialDayEdits, useSpecialDaysVersion } from "@/components/Panchang";
 import { upcomingRites, type Upcoming } from "@/components/Life";
 import { useLife } from "@/lib/life";
 import { PageHeader, Skeleton } from "@/components/ui";
-import { FLAGS, TAMIL_MONTHS, getMonth, isoToday, type DayInfo, type FlagKey } from "@/lib/panchang";
+import { FLAGS, PUBLISHED_YEARS, TAMIL_MONTHS, getMonth, getSpecialDayEdits, isoToday, type DayInfo, type FlagKey } from "@/lib/panchang";
 
 const WEEK_SHORT_TA = ["ஞா", "தி", "செ", "பு", "வி", "வெ", "ச"];
 const WEEK_SHORT_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** Markers worth an icon in the small month cells (most important first). */
-const CELL_FLAGS: FlagKey[] = ["amavasai", "pournami", "pradosham", "ekadasi", "karthigai", "sashti", "sankatahara", "shivaratri", "thiruvonam", "chaturthi"];
+const CELL_FLAGS: FlagKey[] = ["muhurtham", "amavasai", "pournami", "pradosham", "ekadasi", "karthigai", "sashti", "sankatahara", "shivaratri", "thiruvonam", "chaturthi"];
 
 export default function CalendarPage() {
-  const { lang } = useApp();
+  const { lang, profile, toast } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
+  const isSuper = profile?.role === "super";
+  const version = useSpecialDaysVersion();
   const today = isoToday();
   const [ym, setYm] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }));
   const [loaded, setLoaded] = useState<{ key: string; days: DayInfo[] } | null>(null);
-  const key = `${ym.y}-${ym.m}`;
+  const key = `${ym.y}-${ym.m}-${version}`;
   const days = loaded?.key === key ? loaded.days : null;
   const [sel, setSel] = useState(today);
 
   useEffect(() => {
     // let the skeleton paint first; a month takes a fraction of a second
-    const id = setTimeout(() => setLoaded({ key: `${ym.y}-${ym.m}`, days: getMonth(ym.y, ym.m) }), 30);
+    const id = setTimeout(() => setLoaded({ key: `${ym.y}-${ym.m}-${version}`, days: getMonth(ym.y, ym.m) }), 30);
     return () => clearTimeout(id);
-  }, [ym]);
+  }, [ym, version]);
 
   const selected = useMemo(() => days?.find((d) => d.iso === sel) ?? days?.[0], [days, sel]);
 
@@ -43,6 +45,21 @@ export default function CalendarPage() {
     return map;
   }, [days, life]);
   const selRites = selected ? rites.get(selected.iso) || [] : [];
+
+  /** Super admin: mark / unmark the selected day as muhurtham or karinaal. */
+  async function toggle(kind: "muhurtham" | "karinaal") {
+    if (!selected) return;
+    const iso = selected.iso;
+    const on = selected.flags.includes(kind);
+    const cur = getSpecialDayEdits();
+    const e = { add: cur[kind].add.filter((x) => x !== iso), remove: cur[kind].remove.filter((x) => x !== iso) };
+    // undo an earlier change if there was one; otherwise record the new one
+    const hadEdit = cur[kind].add.includes(iso) || cur[kind].remove.includes(iso);
+    if (!hadEdit) (on ? e.remove : e.add).push(iso);
+    const err = await saveSpecialDayEdits({ ...cur, [kind]: e });
+    if (err) return toast(err, "error");
+    toast(L("சேமிக்கப்பட்டது", "Saved"));
+  }
 
   function shift(n: number) {
     const t = ym.y * 12 + (ym.m - 1) + n;
@@ -57,7 +74,8 @@ export default function CalendarPage() {
     ? [...new Set(days.map((d) => d.tamil.month))].map((i) => L(TAMIL_MONTHS[i][0], TAMIL_MONTHS[i][1])).join(" – ")
     : "";
   const lead = days ? days[0].weekday : 0;
-  const special = (days || []).filter((d) => d.festivals.length || d.flags.some((f) => !FLAGS[f].avoid));
+  const shown = (f: FlagKey) => !FLAGS[f].avoid || f === "karinaal";
+  const special = (days || []).filter((d) => d.festivals.length || d.flags.some(shown));
 
   return (
     <div className="space-y-5">
@@ -74,6 +92,16 @@ export default function CalendarPage() {
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-2">
           {selected ? <DaySheet d={selected} /> : <Skeleton className="h-96" />}
+          {isSuper && selected && (
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => toggle("muhurtham")} className="rounded-2xl bg-pink-50 px-3 py-2 text-xs font-bold text-pink-900 ring-1 ring-pink-200">
+                💍 {selected.flags.includes("muhurtham") ? L("முகூர்த்தம் நீக்கு", "Remove muhurtham") : L("முகூர்த்தம் என குறி", "Mark muhurtham")}
+              </button>
+              <button onClick={() => toggle("karinaal")} className="rounded-2xl bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-800 ring-1 ring-neutral-300">
+                ⚫ {selected.flags.includes("karinaal") ? L("கரிநாள் நீக்கு", "Remove karinaal") : L("கரிநாள் என குறி", "Mark karinaal")}
+              </button>
+            </div>
+          )}
           {selRites.length > 0 && (
             <div className="card space-y-1 p-3 text-sm">
               {selRites.map((u, i) => (
@@ -131,7 +159,11 @@ export default function CalendarPage() {
                         {rites.has(d.iso) && "🕯️"}
                         {icons.slice(0, fest || rites.has(d.iso) ? 1 : 2).join("")}
                       </span>
-                      {d.flags.some((f) => FLAGS[f].avoid) && <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${isSel ? "bg-white/70" : "bg-stone-400"}`} />}
+                      {d.flags.includes("karinaal") ? (
+                        <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isSel ? "bg-white" : "bg-neutral-900"}`} />
+                      ) : (
+                        d.flags.some((f) => FLAGS[f].avoid) && <span className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${isSel ? "bg-white/70" : "bg-stone-400"}`} />
+                      )}
                     </motion.button>
                   );
                 })
@@ -140,6 +172,8 @@ export default function CalendarPage() {
 
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-amber-900/65">
             <span>🎉 {L("விழா", "Festival")}</span>
+            <span>💍 {L("சுப முகூர்த்தம்", "Muhurtham")}</span>
+            <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-neutral-900 align-middle" />{L("கரிநாள்", "Karinaal")}</span>
             <span>🌑 {L("அமாவாசை", "Amavasai")}</span>
             <span>🌕 {L("பௌர்ணமி", "Pournami")}</span>
             <span>🔱 {L("பிரதோஷம்", "Pradosham")}</span>
@@ -166,7 +200,7 @@ export default function CalendarPage() {
                     <div className="text-[10px] text-amber-900/60">{L(TAMIL_MONTHS[d.tamil.month][0], TAMIL_MONTHS[d.tamil.month][1])} {d.tamil.day}</div>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <DayChips d={{ ...d, flags: d.flags.filter((f) => !FLAGS[f].avoid) }} size="sm" />
+                    <DayChips d={{ ...d, flags: d.flags.filter(shown) }} size="sm" />
                   </div>
                 </button>
               </li>
@@ -180,7 +214,10 @@ export default function CalendarPage() {
         {L(
           "இந்த நாள்காட்டி வாங்கப்பாளையத்தின் சூரிய உதயத்தைக் கொண்டு கணக்கிடப்படுகிறது. திதி / நட்சத்திரம் சூரிய உதயத்தை ஒட்டி மாறும் நாட்களில் அச்சிட்ட காலண்டருடன் ஒரு நாள் வேறுபடலாம் — முக்கிய நிகழ்வுகளுக்கு கோவில் பஞ்சாங்கத்தையும் பார்க்கவும்.",
           "Worked out from the sun and moon at Vangapalayam. When a tithi or star changes very close to sunrise it may differ by a day from a printed calendar — for important events please also check the temple's panchangam."
-        )}
+        )}{" "}
+        {PUBLISHED_YEARS.includes(ym.y)
+          ? L("சுப முகூர்த்தம், கரிநாள் — அச்சிட்ட தமிழ் காலண்டர் பட்டியலின்படி.", "Muhurtham and karinaal days follow a printed Tamil calendar list.")
+          : L("இந்த ஆண்டுக்கு சுப முகூர்த்த பட்டியல் இல்லை; கரிநாள் தோராயமானது.", "No muhurtham list for this year yet; karinaal days are approximate.")}
       </p>
     </div>
   );

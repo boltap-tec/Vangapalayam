@@ -20,8 +20,47 @@ import {
   nallaNeram,
   karanaName,
   yogaName,
+  setSpecialDayEdits,
   type DayInfo,
+  type SpecialDayEdits,
 } from "@/lib/panchang";
+import { supabase } from "@/lib/supabase";
+
+// ---- super admin's muhurtham / karinaal corrections (settings key "special_days") ----
+let editsLoad: Promise<void> | null = null;
+let editsVersion = 0;
+const editsListeners = new Set<(v: number) => void>();
+function loadEdits() {
+  editsLoad ??= Promise.resolve(supabase().from("settings").select("value").eq("key", "special_days").maybeSingle()).then(({ data }) => {
+    try {
+      if (data?.value) setSpecialDayEdits(JSON.parse(data.value) as SpecialDayEdits);
+    } catch {}
+    editsVersion++;
+    editsListeners.forEach((l) => l(editsVersion));
+  });
+  return editsLoad;
+}
+/** Save corrections and refresh every calendar on screen. */
+export async function saveSpecialDayEdits(e: SpecialDayEdits) {
+  const { error } = await supabase().from("settings").upsert({ key: "special_days", value: JSON.stringify(e) });
+  if (error) return error.message;
+  setSpecialDayEdits(e);
+  editsVersion++;
+  editsListeners.forEach((l) => l(editsVersion));
+  return null;
+}
+/** Changes when the corrections load or change, so screens recompute. */
+export function useSpecialDaysVersion() {
+  const [v, setV] = useState(editsVersion);
+  useEffect(() => {
+    editsListeners.add(setV);
+    loadEdits();
+    return () => {
+      editsListeners.delete(setV);
+    };
+  }, []);
+  return v;
+}
 
 const ENG_MONTHS_TA = ["ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"];
 const ENG_MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -208,11 +247,12 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [d, setD] = useState<DayInfo | null>(null);
   const now = useNow();
+  const version = useSpecialDaysVersion();
   useEffect(() => {
     // worked out after the page shows, so it never slows the first paint
     const id = setTimeout(() => setD(getDay(isoToday())), 50);
     return () => clearTimeout(id);
-  }, []);
+  }, [version]);
   if (!d) return null;
   const tm = TAMIL_MONTHS[d.tamil.month];
   const t = d.tithi[0].value;

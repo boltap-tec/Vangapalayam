@@ -156,9 +156,12 @@ export interface Span<T> { value: T; end: Date }
 
 export type FlagKey =
   | "amavasai" | "pournami" | "ekadasi" | "pradosham" | "sashti" | "sankatahara"
-  | "chaturthi" | "karthigai" | "thiruvonam" | "shivaratri" | "ashtami" | "navami";
+  | "chaturthi" | "karthigai" | "thiruvonam" | "shivaratri" | "ashtami" | "navami"
+  | "muhurtham" | "karinaal";
 
 export const FLAGS: Record<FlagKey, { icon: string; ta: string; en: string; tone: string; avoid?: boolean }> = {
+  muhurtham: { icon: "💍", ta: "சுப முகூர்த்தம்", en: "Subha muhurtham", tone: "bg-pink-100 text-pink-900" },
+  karinaal: { icon: "⚫", ta: "கரிநாள்", en: "Karinaal", tone: "bg-neutral-800 text-white", avoid: true },
   amavasai: { icon: "🌑", ta: "அமாவாசை", en: "Amavasai", tone: "bg-slate-700 text-white" },
   pournami: { icon: "🌕", ta: "பௌர்ணமி", en: "Pournami", tone: "bg-yellow-300 text-amber-950" },
   ekadasi: { icon: "🪷", ta: "ஏகாதசி", en: "Ekadasi", tone: "bg-sky-100 text-sky-900" },
@@ -174,6 +177,63 @@ export const FLAGS: Record<FlagKey, { icon: string; ta: string; en: string; tone
 };
 
 export interface Festival { ta: string; en: string; icon: string }
+
+/**
+ * Karinaal (கரிநாள்) as printed in Tamil calendars (Om Tamil Calendar, 2026 & 2027),
+ * keyed "MM-DD". Other years use the usual Tamil-date list below with the app's
+ * Tamil dates, so they can be a day off.
+ */
+const KARINAAL_PUBLISHED: Record<number, string[]> = {
+  2026: "01-15 01-16 01-17 01-25 01-31 02-27 02-28 03-01 03-20 03-29 04-02 04-19 04-28 05-21 05-30 05-31 06-15 07-18 07-26 08-05 08-19 08-26 09-14 10-03 10-16 10-23 11-06 11-17 11-23 11-26 12-03 12-21 12-24 12-26".split(" "),
+  2027: "01-15 01-16 01-17 01-25 01-31 02-27 02-28 03-01 03-20 03-29 04-02 04-19 04-28 05-21 05-30 05-31 06-14 06-16 06-21 07-18 07-26 08-05 08-19 08-26 09-14 10-03 10-16 10-23 11-06 11-17 11-22 11-26 12-03 12-22 12-25 12-27".split(" "),
+};
+/** Fixed Tamil dates per Tamil month (Chithirai = 0), for years without a published list. */
+const KARINAAL_RULE: number[][] = [
+  [6, 15], [7, 16, 17], [1, 6], [2, 10, 20], [2, 9, 28], [16, 29],
+  [6, 20], [1, 7, 10, 17], [6, 9, 11], [1, 2, 3, 11, 17], [15, 16, 17], [6, 15, 19],
+];
+
+/**
+ * Valarpirai subha muhurtham days as printed in Tamil calendars (Om Tamil Calendar
+ * list for 2026–2027). Not something the app can work out.
+ */
+const MUHURTHAM: Record<string, number[]> = {
+  "2026-01": [28], "2026-02": [6, 8, 13, 15, 16, 20], "2026-03": [5, 6, 8, 15, 16, 25],
+  "2026-04": [6, 12, 13, 16, 20, 23, 30], "2026-05": [8, 13, 14, 18, 28, 29], "2026-06": [4, 7, 17, 18, 24, 25],
+  "2026-07": [2, 5, 12], "2026-08": [23, 30, 31], "2026-09": [7, 13, 17], "2026-10": [25, 30],
+  "2026-11": [1, 11, 13, 15, 16, 20, 29], "2026-12": [4, 6, 10, 13, 14],
+  "2027-01": [20, 28], "2027-02": [1, 5, 8, 10, 11, 18, 25, 26], "2027-03": [4, 10, 11, 17, 18, 24, 25],
+  "2027-04": [1, 4, 11, 12, 18, 23, 26], "2027-05": [3, 9, 12, 16, 17, 19, 23, 26, 27], "2027-06": [7, 10, 13, 17, 24, 25],
+  "2027-07": [5, 9, 14], "2027-08": [20, 29], "2027-09": [3, 5, 12, 13, 17], "2027-10": [20, 22, 27, 28],
+  "2027-11": [1, 5, 10, 11, 18, 25], "2027-12": [2, 8, 9, 16],
+};
+/** Years with a published muhurtham / karinaal list built in. */
+export const PUBLISHED_YEARS = [2026, 2027];
+
+/** The super admin's additions / removals (settings key "special_days"). */
+export type DayEdits = { add: string[]; remove: string[] };
+export type SpecialDayEdits = { muhurtham: DayEdits; karinaal: DayEdits };
+let edits: SpecialDayEdits = { muhurtham: { add: [], remove: [] }, karinaal: { add: [], remove: [] } };
+export function setSpecialDayEdits(e: Partial<SpecialDayEdits>) {
+  const fix = (x?: DayEdits): DayEdits => ({ add: x?.add || [], remove: x?.remove || [] });
+  edits = { muhurtham: fix(e.muhurtham), karinaal: fix(e.karinaal) };
+  dayCache.clear();
+}
+export const getSpecialDayEdits = () => edits;
+
+export function isMuhurtham(iso: string) {
+  if (edits.muhurtham.remove.includes(iso)) return false;
+  if (edits.muhurtham.add.includes(iso)) return true;
+  return (MUHURTHAM[iso.slice(0, 7)] || []).includes(Number(iso.slice(8)));
+}
+export function isKarinaal(iso: string) {
+  if (edits.karinaal.remove.includes(iso)) return false;
+  if (edits.karinaal.add.includes(iso)) return true;
+  const list = KARINAAL_PUBLISHED[Number(iso.slice(0, 4))];
+  if (list) return list.includes(iso.slice(5));
+  const td = tamilDate(iso);
+  return KARINAAL_RULE[td.month].includes(td.day);
+}
 
 export interface DayInfo {
   iso: string;
@@ -268,6 +328,8 @@ export function getDay(iso: string): DayInfo {
   const dayTithis = new Set(tithiSpans.filter((s, i) => (i === 0 && sr !== -1) || (i > 0 && s.end.getTime() < next.getTime() && s.value !== nextRiseTithi)).map((s) => s.value));
   const ss = tithiAt(set);
   const flags: FlagKey[] = [];
+  if (isMuhurtham(iso)) flags.push("muhurtham");
+  if (isKarinaal(iso)) flags.push("karinaal");
   if (dayTithis.has(29)) flags.push("amavasai");
   if (dayTithis.has(14)) flags.push("pournami");
   if (sr === 10 || sr === 25) flags.push("ekadasi");
