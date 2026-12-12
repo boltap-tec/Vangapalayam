@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { LogIn, Search, Smartphone, Monitor } from "lucide-react";
+import { LogIn, Search, Smartphone, Monitor, DoorOpen } from "lucide-react";
 import { useApp } from "./Providers";
 import { Empty, ListSkeleton } from "./ui";
 import { supabase } from "@/lib/supabase";
@@ -16,7 +16,11 @@ type LoginRow = {
   role: Role | null;
   device: string | null;
   logged_in_at: string;
+  /** "login" = typed mobile + PIN; "open" = already signed in, opened the app. */
+  kind?: string | null;
 };
+
+const isOpen = (r: LoginRow) => r.kind === "open" || / · app opened$/.test(r.device || "");
 
 const PAGE = 200;
 
@@ -87,7 +91,8 @@ export function LoginHistory() {
           <input className="input !pl-10 !py-2" placeholder={L("பெயர் அல்லது கைபேசி எண்", "Name or mobile")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="flex gap-2 text-xs font-bold">
-          <span className="rounded-full bg-maroon-50 px-3 py-1.5 text-maroon-800 ring-1 ring-maroon-100">🔐 {list.length} {L("உள்நுழைவுகள்", "logins")}</span>
+          <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-800 ring-1 ring-emerald-200">🔐 {list.filter((r) => !isOpen(r)).length} {L("உள்நுழைவுகள்", "logins")}</span>
+          <span className="rounded-full bg-sky-50 px-3 py-1.5 text-sky-800 ring-1 ring-sky-200">📱 {list.filter(isOpen).length} {L("செயலி திறப்பு", "app opens")}</span>
           <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-900 ring-1 ring-amber-200">👤 {people} {L("நபர்கள்", "people")}</span>
         </div>
       </div>
@@ -105,27 +110,32 @@ export function LoginHistory() {
                 {d.items.map((r, i) => {
                   const roleInfo = r.role ? ROLE_LABEL[r.role] : null;
                   const isPhone = /android|iphone/i.test(r.device || "");
+                  const open = isOpen(r);
+                  const device = (r.device || "").replace(/ · app opened$/, "");
                   return (
                     <motion.div
                       key={r.id}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(i, 10) * 0.02 }}
-                      className="card flex items-center gap-3 border-l-4 border-emerald-400 p-3"
+                      className={`card flex items-center gap-3 border-l-4 p-3 ${open ? "border-sky-400" : "border-emerald-400"}`}
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                        <LogIn size={18} />
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${open ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}>
+                        {open ? <DoorOpen size={18} /> : <LogIn size={18} />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="truncate font-bold text-maroon-900">{r.display_name || r.phone || "—"}</span>
                           {roleInfo && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${roleInfo.color}`}>{roleInfo[lang]}</span>}
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${open ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800"}`}>
+                            {open ? L("செயலி திறந்தார்", "Opened app") : L("உள்நுழைந்தார்", "Signed in")}
+                          </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-2 text-xs text-amber-900/60">
                           {r.phone && <span>📞 {r.phone}</span>}
-                          {r.device && (
+                          {device && (
                             <span className="flex items-center gap-1">
-                              {isPhone ? <Smartphone size={12} /> : <Monitor size={12} />} {r.device}
+                              {isPhone ? <Smartphone size={12} /> : <Monitor size={12} />} {device}
                             </span>
                           )}
                         </div>

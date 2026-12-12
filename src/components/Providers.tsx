@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { logLogin } from "@/lib/login-log";
 import { supabase, isConfigured } from "@/lib/supabase";
 import type { Profile } from "@/lib/types";
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
@@ -82,6 +83,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       setSession(data.session);
       await loadProfile(data.session?.user.id);
       setLoading(false);
+      // Already signed in from before (no login page): record the app being opened.
+      if (data.session) void logLogin("open");
     });
     let lastUid: string | undefined;
     sb.auth.getSession().then(({ data }) => (lastUid = data.session?.user.id));
