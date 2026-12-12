@@ -243,3 +243,53 @@ export async function exportExcel(filename: string, sheets: Record<string, Recor
   }
   XLSX.writeFile(wb, filename);
 }
+
+export interface ReportTotals {
+  total: number;
+  receipts: number;
+  payers: number;
+  first: string | null;
+  modes: Record<"Cash" | "Account" | "UPI", number>;
+  monthly: { month: string; mode: string; amount: number }[];
+  collectors: { name: string | null; amount: number; count: number }[];
+}
+
+/**
+ * Collection totals for a date range (and optionally one kulam), added up in the
+ * database by report_totals() from supabase/fast-totals.sql. Until that SQL has been
+ * run, falls back to downloading the payments and adding them up here.
+ */
+export async function reportTotals(from: string | null, to: string | null, kulamId: number | null): Promise<ReportTotals> {
+  const { data, error } = await supabase().rpc("report_totals", { p_from: from || null, p_to: to || null, p_kulam: kulamId });
+  if (!error && data) {
+    const d = data as ReportTotals;
+    return {
+      total: Number(d.total),
+      receipts: Number(d.receipts),
+      payers: Number(d.payers),
+      first: d.first,
+      modes: { Cash: Number(d.modes.Cash), Account: Number(d.modes.Account), UPI: Number(d.modes.UPI) },
+      monthly: (d.monthly || []).map((x) => ({ ...x, amount: Number(x.amount) })),
+      collectors: (d.collectors || []).map((x) => ({ ...x, amount: Number(x.amount), count: Number(x.count) })),
+    };
+  }
+  const ps = await loadPayments({ from: from || undefined, to: to || undefined, kulamId: kulamId || undefined });
+  const out: ReportTotals = { total: 0, receipts: ps.length, payers: new Set(ps.map((p) => p.member_id)).size, first: null, modes: { Cash: 0, Account: 0, UPI: 0 }, monthly: [], collectors: [] };
+  const months = new Map<string, number>();
+  const coll = new Map<string, { amount: number; count: number }>();
+  for (const p of ps) {
+    const a = Number(p.amount);
+    out.total += a;
+    out.modes[p.mode as "Cash"] = (out.modes[p.mode as "Cash"] || 0) + a;
+    if (!out.first || p.paid_on < out.first) out.first = p.paid_on;
+    const mk = `${p.paid_on.slice(0, 7)}|${p.mode}`;
+    months.set(mk, (months.get(mk) || 0) + a);
+    const c = coll.get(p.collector_name || "") || { amount: 0, count: 0 };
+    c.amount += a;
+    c.count++;
+    coll.set(p.collector_name || "", c);
+  }
+  out.monthly = [...months].map(([k, amount]) => ({ month: k.split("|")[0], mode: k.split("|")[1], amount }));
+  out.collectors = [...coll].map(([name, c]) => ({ name: name || null, ...c })).sort((a, b) => b.amount - a.amount);
+  return out;
+}

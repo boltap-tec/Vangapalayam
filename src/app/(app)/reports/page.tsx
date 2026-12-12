@@ -10,10 +10,10 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
 import { SegmentBar, STATUS_COLORS } from "@/components/charts";
-import { exportFile, exportName, type ExportKind, loadMembers, loadPayments } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadMembers, reportTotals, type ReportTotals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
-import { isStaff, type Kulam, type MemberSummary, type PaymentDetail } from "@/lib/types";
+import { isStaff, type Kulam, type MemberSummary } from "@/lib/types";
 
 const MODES = ["Cash", "Account", "UPI"];
 const MONTHS_TA = ["ஜன", "பிப்", "மார்", "ஏப்", "மே", "ஜூன்", "ஜூலை", "ஆக", "செப்", "அக்", "நவ", "டிச"];
@@ -30,7 +30,7 @@ export default function ReportsPage() {
   const { t, lang, profile } = useApp();
   const router = useRouter();
   const [members, setMembers] = useState<MemberSummary[] | null>(null);
-  const [payments, setPayments] = useState<PaymentDetail[] | null>(null);
+  const [tot, setTot] = useState<ReportTotals | null>(null);
   const [kulams, setKulams] = useState<Kulam[]>([]);
   const [from, setFrom] = useState(monthsAgoISO(11));
   const [to, setTo] = useState(todayISO());
@@ -42,26 +42,33 @@ export default function ReportsPage() {
 
   useEffect(() => {
     loadMembers().then((m) => setMembers(m.filter((x) => x.active)));
-    loadPayments().then(setPayments);
     supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
   }, []);
+
+  // Collection totals for the chosen range, added up in the database.
+  useEffect(() => {
+    let on = true;
+    reportTotals(from, to, kulamId || null).then((x) => on && setTot(x));
+    return () => {
+      on = false;
+    };
+  }, [from, to, kulamId]);
 
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
 
   const r = useMemo(() => {
-    if (!members || !payments) return null;
+    if (!members || !tot) return null;
     const ms = members.filter((m) => !kulamId || m.kulam_id === kulamId);
-    const ps = payments.filter((p) => (!kulamId || p.kulam_id === kulamId) && (!from || p.paid_on >= from) && (!to || p.paid_on <= to));
 
     // Collection in range
-    const total = ps.reduce((a, p) => a + Number(p.amount), 0);
-    const modes: Record<string, number> = { Cash: 0, Account: 0, UPI: 0 };
-    ps.forEach((p) => (modes[p.mode] += Number(p.amount)));
-    const payers = new Set(ps.map((p) => p.member_id)).size;
+    const total = tot.total;
+    const receipts = tot.receipts;
+    const modes: Record<string, number> = { ...tot.modes };
+    const payers = tot.payers;
 
     // Monthly buckets across the range
     const monthly: { key: string; label: string; parts: Record<string, number> }[] = [];
-    const start = new Date((from || ps.map((p) => p.paid_on).sort()[0] || todayISO()).slice(0, 7) + "-01T00:00:00");
+    const start = new Date((from || tot.first || todayISO()).slice(0, 7) + "-01T00:00:00");
     const end = new Date((to || todayISO()).slice(0, 7) + "-01T00:00:00");
     for (const d = new Date(start); d <= end && monthly.length < 60; d.setMonth(d.getMonth() + 1)) {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -69,9 +76,9 @@ export default function ReportsPage() {
       monthly.push({ key, label: d.getMonth() === 0 || monthly.length === 0 ? `${mn} ${String(d.getFullYear()).slice(2)}` : mn, parts: {} });
     }
     const idx = new Map(monthly.map((m, i) => [m.key, i]));
-    ps.forEach((p) => {
-      const i = idx.get(p.paid_on.slice(0, 7));
-      if (i !== undefined) monthly[i].parts[p.mode] = (monthly[i].parts[p.mode] || 0) + Number(p.amount);
+    tot.monthly.forEach((x) => {
+      const i = idx.get(x.month);
+      if (i !== undefined) monthly[i].parts[x.mode] = (monthly[i].parts[x.mode] || 0) + x.amount;
     });
     const best = monthly.reduce((b, m) => {
       const v = MODES.reduce((a, k) => a + (m.parts[k] || 0), 0);
@@ -80,11 +87,11 @@ export default function ReportsPage() {
 
     // Collectors
     const coll = new Map<string, { amt: number; n: number }>();
-    ps.forEach((p) => {
-      const k = p.collector_name || L("தெரியவில்லை", "Unknown");
+    tot.collectors.forEach((x) => {
+      const k = x.name || L("தெரியவில்லை", "Unknown");
       const c = coll.get(k) || { amt: 0, n: 0 };
-      c.amt += Number(p.amount);
-      c.n++;
+      c.amt += x.amount;
+      c.n += x.count;
       coll.set(k, c);
     });
     const collectors = [...coll.entries()].sort((a, b) => b[1].amt - a[1].amt);
@@ -129,9 +136,9 @@ export default function ReportsPage() {
     const kulamRank = [...byKulam.values()].map((k) => ({ ...k, p: pct(k.paid, k.tax) })).sort((a, b) => b.p - a.p);
     const kulamPendingRank = [...byKulam.values()].sort((a, b) => b.pending - a.pending);
 
-    return { ms, ps, total, modes, payers, monthly, best, collectors, full, partial, none, oldTotal, oldCleared, oldDue, pendingTotal, topPending, dormant, kulamRank, kulamPendingRank, sixAgo };
+    return { ms, receipts, total, modes, payers, monthly, best, collectors, full, partial, none, oldTotal, oldCleared, oldDue, pendingTotal, topPending, dormant, kulamRank, kulamPendingRank, sixAgo };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [members, payments, from, to, kulamId, lang]);
+  }, [members, tot, from, to, kulamId, lang]);
 
   function doExport(kind: ExportKind) {
     if (!r) return;
@@ -201,7 +208,7 @@ export default function ReportsPage() {
           {/* Headline numbers */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile icon={<BadgeIndianRupee size={18} />} label={L("இந்த காலத்தில் வசூல்", "Collected in period")} value={<CountUp value={r.total} />} strong />
-            <Tile icon={<TrendingUp size={18} />} label={L("ரசீதுகள் / சராசரி", "Receipts / average")} value={<>{r.ps.length} <span className="text-base text-amber-900/50">· {rupees(r.ps.length ? r.total / r.ps.length : 0)}</span></>} />
+            <Tile icon={<TrendingUp size={18} />} label={L("ரசீதுகள் / சராசரி", "Receipts / average")} value={<>{r.receipts} <span className="text-base text-amber-900/50">· {rupees(r.receipts ? r.total / r.receipts : 0)}</span></>} />
             <Tile icon={<Users2 size={18} />} label={L("செலுத்திய குடும்பங்கள்", "Families who paid")} value={<>{r.payers}<span className="text-base text-amber-900/50"> / {r.ms.length}</span></>} />
             <Tile icon={<Hourglass size={18} />} label={L("புதிய வரி நிலுவை", "New tax pending")} value={<CountUp value={r.pendingTotal} />} />
           </div>

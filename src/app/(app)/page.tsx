@@ -49,9 +49,21 @@ function Dashboard() {
       .order("receipt_no", { ascending: false })
       .limit(8)
       .then(({ data }) => setRecent((data || []) as PaymentDetail[]));
-    fetchAll<{ amount: number; mode: string; paid_on: string }>((a, b) =>
-      sb.from("payment_details").select("amount,mode,paid_on").range(a, b)
-    ).then((rows) => {
+    // Totals worked out in the database (supabase/fast-totals.sql). Until that SQL is
+    // run, fall back to adding up every payment here.
+    Promise.resolve(sb.rpc("dashboard_totals")).then(({ data, error }) => {
+      if (!error && data) {
+        const t = data as { today: number; week: number; modes: Record<string, number> };
+        setModes({ Cash: Number(t.modes.Cash), Account: Number(t.modes.Account), UPI: Number(t.modes.UPI) });
+        setToday(Number(t.today));
+        setWeek(Number(t.week));
+        return;
+      }
+      fetchAll<{ amount: number; mode: string; paid_on: string }>((a, b) =>
+        sb.from("payment_details").select("amount,mode,paid_on").range(a, b)
+      ).then(addUp);
+    });
+    function addUp(rows: { amount: number; mode: string; paid_on: string }[]) {
       const m: Record<string, number> = { Cash: 0, Account: 0, UPI: 0 };
       const td = todayISO();
       const d = new Date();
@@ -67,7 +79,7 @@ function Dashboard() {
       setModes(m);
       setToday(tSum);
       setWeek(wSum);
-    });
+    }
   }, []);
 
   const totals = (kulams || []).reduce(
