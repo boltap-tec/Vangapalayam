@@ -10,7 +10,7 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
 import { SegmentBar, STATUS_COLORS } from "@/components/charts";
-import { exportFile, exportName, type ExportKind, loadMembers, reportTotals, type ReportTotals } from "@/lib/data";
+import { exportFile, exportName, type ExportKind, loadReportMembers, reportTotals, type ReportTotals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { fmtDate, pct, rupees, todayISO } from "@/lib/format";
 import { isStaff, type Kulam, type MemberSummary } from "@/lib/types";
@@ -26,33 +26,53 @@ function monthsAgoISO(n: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
+// Loaded data stays in memory while the app is open, so coming back to Reports, or to a
+// date range already viewed, shows at once; fresh data loads behind it.
+const cache: { members?: MemberSummary[]; kulams?: Kulam[]; totals: Map<string, ReportTotals> } = { totals: new Map() };
+
 export default function ReportsPage() {
   const { t, lang, profile } = useApp();
   const router = useRouter();
-  const [members, setMembers] = useState<MemberSummary[] | null>(null);
-  const [tot, setTot] = useState<ReportTotals | null>(null);
-  const [kulams, setKulams] = useState<Kulam[]>([]);
+  const [members, setMembers] = useState<MemberSummary[] | null>(cache.members ?? null);
+  const [kulams, setKulams] = useState<Kulam[]>(cache.kulams ?? []);
   const [from, setFrom] = useState(monthsAgoISO(11));
   const [to, setTo] = useState(todayISO());
   const [kulamId, setKulamId] = useState<number | "">("");
+  const totKey = `${from}|${to}|${kulamId}`;
+  const [loadedTot, setLoadedTot] = useState<{ key: string; t: ReportTotals } | null>(null);
+  // Totals for this range (cached, or just loaded); while a new range loads, keep the last one.
+  const tot = (loadedTot?.key === totKey ? loadedTot.t : cache.totals.get(totKey) ?? loadedTot?.t) ?? null;
 
   useEffect(() => {
     if (profile && !isStaff(profile.role)) router.replace("/");
   }, [profile, router]);
 
   useEffect(() => {
-    loadMembers().then((m) => setMembers(m.filter((x) => x.active)));
-    supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
+    loadReportMembers().then((m) => {
+      cache.members = m;
+      setMembers(m);
+    });
+    supabase()
+      .from("kulams")
+      .select("*")
+      .order("sort_order")
+      .then(({ data }) => {
+        cache.kulams = (data || []) as Kulam[];
+        setKulams(cache.kulams);
+      });
   }, []);
 
   // Collection totals for the chosen range, added up in the database.
   useEffect(() => {
     let on = true;
-    reportTotals(from, to, kulamId || null).then((x) => on && setTot(x));
+    reportTotals(from, to, kulamId || null).then((x) => {
+      cache.totals.set(totKey, x);
+      if (on) setLoadedTot({ key: totKey, t: x });
+    });
     return () => {
       on = false;
     };
-  }, [from, to, kulamId]);
+  }, [totKey, from, to, kulamId]);
 
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
 
@@ -163,7 +183,9 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title={t("reports")}
-        subtitle={L("வசூல், பழைய வரி, நிலுவை பகுப்பாய்வு", "Collection, old tax & pending analysis")}
+        subtitle={`${L("வசூல், பழைய வரி, நிலுவை பகுப்பாய்வு", "Collection, old tax & pending analysis")}${
+          r && loadedTot?.key !== totKey && !cache.totals.has(totKey) ? " · " + t("loading") : ""
+        }`}
         actions={
           <ExportButtons onExport={doExport} />
         }

@@ -35,6 +35,13 @@ export function loadMemberList() {
   return fetchAll<MemberSummary>((a, b) => supabase().from("member_summary").select(LIST_COLUMNS).order("ref_number").range(a, b).overrideTypes<MemberSummary[]>());
 }
 
+/** Active members with what Reports needs (list columns + last payment date). */
+export function loadReportMembers() {
+  return fetchAll<MemberSummary>((a, b) =>
+    supabase().from("member_summary").select(`${LIST_COLUMNS},last_paid_on`).eq("active", true).order("ref_number").range(a, b).overrideTypes<MemberSummary[]>()
+  );
+}
+
 /** Active members of one kulam (for the collect page). */
 export function loadKulamMembers(kulamId: number) {
   return fetchAll<MemberSummary>((a, b) =>
