@@ -200,17 +200,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 md:pb-10 md:pt-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22 }}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          {/* Fade the new page in only. An exit animation ("wait" mode) held every page
+              blank while the old one faded out, and mounted each page twice. */}
+          <div key={pathname} className="page-in">
+            {children}
+          </div>
           <DesignerCredit className="mt-10" />
         </main>
 
