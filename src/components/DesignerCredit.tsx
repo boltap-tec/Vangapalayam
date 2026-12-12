@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useApp } from "./Providers";
 import { Modal } from "./ui";
 
-/** "Designed by Arul.M" — a small golden badge; tap it for a short about card. */
+/** "Designed by Arul Muthusamy" — a small golden badge; tap it for a short about card. */
 export function DesignerCredit({ className = "" }: { className?: string }) {
   const { lang } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
@@ -35,7 +35,7 @@ export function DesignerCredit({ className = "" }: { className?: string }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-gold-300 to-gold-600 font-display text-sm font-extrabold text-maroon-900 shadow-inner">A</span>
           <span className="text-left leading-tight">
             <span className="block text-[10px] font-semibold text-amber-900/60">{L("🙏 பக்தியுடன் வடிவமைத்தவர்", "🙏 Crafted with devotion by")}</span>
-            <span className="block font-display text-sm font-extrabold tracking-wide text-maroon-800">Arul.M ✨</span>
+            <span className="block font-display text-sm font-extrabold tracking-wide text-maroon-800">Arul Muthusamy ✨</span>
           </span>
         </motion.button>
       </div>
@@ -50,7 +50,7 @@ export function DesignerCredit({ className = "" }: { className?: string }) {
           >
             A
           </motion.div>
-          <div className="mt-3 font-display text-2xl font-extrabold text-maroon-800">Arul.M</div>
+          <div className="mt-3 font-display text-2xl font-extrabold text-maroon-800">Arul Muthusamy</div>
           <div className="text-sm font-semibold text-gold-600">{L("வடிவமைப்பு & உருவாக்கம்", "Design & development")}</div>
           <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-amber-950/80">
             {L(
