@@ -19,6 +19,11 @@ import { ShowMore } from "@/components/ShowMore";
 
 const PAGE = 60;
 
+// Results already loaded while the app is open, per filter (book, dates, kulam), so going
+// back to a filter or returning to this page shows the list at once; fresh data loads behind.
+const rowCache = new Map<string, PaymentDetail[]>();
+let kulamCache: Kulam[] = [];
+
 function daysAgo(n: number) {
   const d = new Date();
   d.setDate(d.getDate() - n);
@@ -41,23 +46,46 @@ function Receipts() {
   const [kulamId, setKulamId] = useState<number | "">("");
   const [mode, setMode] = useState<"" | "Cash" | "Account" | "UPI">("");
   const [q, setQ] = useState("");
-  const [rows, setRows] = useState<PaymentDetail[] | null>(null);
-  const [kulams, setKulams] = useState<Kulam[]>([]);
-  const [limit, setLimit] = useState(PAGE);
-  const [edit, setEdit] = useState<PaymentDetail | null>(null);
-  const [tick, setTick] = useState(0);
   const sp = useSearchParams();
   const [book, setBook] = useState<Book>(sp.get("book") === "old" ? "old" : "new");
+  const key = `${book}|${from}|${to}|${kulamId}`;
+  const [loaded, setLoaded] = useState<{ key: string; rows: PaymentDetail[] } | null>(() => {
+    const hit = rowCache.get(key);
+    return hit ? { key, rows: hit } : null;
+  });
+  // Show the cached list for this filter, else keep the previous list (dimmed) until the new one arrives.
+  const cached = rowCache.get(key);
+  const rows = loaded?.key === key ? loaded.rows : cached ?? loaded?.rows ?? null;
+  const refreshing = loaded?.key !== key;
+  const [kulams, setKulams] = useState<Kulam[]>(kulamCache);
+  // "Show more" count, back to one page whenever the filter changes.
+  const [shown, setShown] = useState({ key: "", n: PAGE });
+  const limit = shown.key === key ? shown.n : PAGE;
+  const setLimit = (n: number) => setShown({ key, n });
+  const [edit, setEdit] = useState<PaymentDetail | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    supabase().from("kulams").select("*").order("sort_order").then(({ data }) => setKulams((data || []) as Kulam[]));
+    supabase()
+      .from("kulams")
+      .select("*")
+      .order("sort_order")
+      .then(({ data }) => {
+        kulamCache = (data || []) as Kulam[];
+        setKulams(kulamCache);
+      });
   }, []);
 
   useEffect(() => {
-    setRows(null);
-    loadPayments({ from: from || undefined, to: to || undefined, kulamId: kulamId || undefined }, book).then(setRows);
-    setLimit(PAGE);
-  }, [from, to, kulamId, tick, book]);
+    let current = true; // ignore a slower reply for a filter that is no longer selected
+    loadPayments({ from: from || undefined, to: to || undefined, kulamId: kulamId || undefined }, book).then((r) => {
+      rowCache.set(key, r);
+      if (current) setLoaded({ key, rows: r });
+    }, () => current && setLoaded({ key, rows: [] }));
+    return () => {
+      current = false;
+    };
+  }, [key, from, to, kulamId, tick, book]);
 
   const list = useMemo(() => {
     if (!rows) return [];
@@ -112,7 +140,7 @@ function Receipts() {
     <>
       <PageHeader
         title={book === "old" ? t("oldReceipts") : t("newReceipts")}
-        subtitle={rows ? `${list.length}` : t("loading")}
+        subtitle={rows ? `${list.length}${refreshing ? " · " + t("loading") : ""}` : t("loading")}
         actions={
           <ExportButtons onExport={doExport} />
         }
@@ -184,6 +212,7 @@ function Receipts() {
         <Sum icon={<QrCode size={18} />} label="UPI" value={sums.UPI} />
       </div>
 
+      <div className={`transition-opacity ${refreshing && !cached && rows ? "pointer-events-none opacity-50" : ""}`}>
       {!rows ? (
         <ListSkeleton />
       ) : list.length === 0 ? (
@@ -257,6 +286,7 @@ function Receipts() {
           )}
         </>
       )}
+      </div>
       <ReceiptEditor payment={edit} book={book} onClose={() => setEdit(null)} onSaved={() => setTick((x) => x + 1)} />
     </>
   );
