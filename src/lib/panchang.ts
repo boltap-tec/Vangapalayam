@@ -176,7 +176,17 @@ export const FLAGS: Record<FlagKey, { icon: string; ta: string; en: string; tone
   navami: { icon: "⚠️", ta: "நவமி", en: "Navami", tone: "bg-stone-200 text-stone-800", avoid: true },
 };
 
-export interface Festival { ta: string; en: string; icon: string }
+export type FestivalKind = "tamil" | "hindu" | "national" | "other";
+export interface Festival {
+  ta: string;
+  en: string;
+  icon: string;
+  /** Tamil Nadu government holiday: the date is shown in red. */
+  holiday?: boolean;
+  kind: FestivalKind;
+  /** Shorter name for the small month-grid box. */
+  short?: [string, string];
+}
 
 /**
  * Karinaal (கரிநாள்) as printed in Tamil calendars (Om Tamil Calendar, 2026 & 2027),
@@ -366,7 +376,7 @@ export function getDay(iso: string): DayInfo {
     kuligai: slot(KULIGAI[weekday]),
     soolam: { ta: s[0], en: s[1], remedyTa: s[2], remedyEn: s[3] },
     flags,
-    festivals: festivalsFor(iso, td, { rise, set, sr, nakRise }),
+    festivals: festivalsFor(iso, td, { rise, set, sr, nakRise, weekday }),
   };
   dayCache.set(iso, info);
   return info;
@@ -375,47 +385,98 @@ export function getDay(iso: string): DayInfo {
 function festivalsFor(
   iso: string,
   td: { month: number; day: number },
-  d: { rise: Date; set: Date; sr: number; nakRise: number }
+  d: { rise: Date; set: Date; sr: number; nakRise: number; weekday: number }
 ): Festival[] {
   const out: Festival[] = [];
-  const add = (icon: string, ta: string, en: string) => out.push({ icon, ta, en });
+  const add = (icon: string, ta: string, en: string, kind: FestivalKind, opts: { holiday?: boolean; short?: [string, string] } = {}) =>
+    out.push({ icon, ta, en, kind, ...opts });
   const { month, day } = td;
   const nextTd = tamilDate(isoAddDays(iso, 1));
   const noon = atIST(iso, 12);
   const lm = () => lunarMonth(noon);
+  // On a new-moon day the ending lunar month is the one that counts; at noon the
+  // new moon may already have passed, so read the month at sunrise instead.
+  const lmEnding = () => lunarMonth(d.rise);
+  /** Star festival of a Tamil month. If the star comes twice in the month, the second one is kept. */
+  const starIn = (m: number, star: number) =>
+    month === m && d.nakRise === star && !(tamilDate(isoAddDays(iso, 27)).month === m && nakAt(sunTimes(isoAddDays(iso, 27)).rise) === star);
+  const md = iso.slice(5);
+  const H = { holiday: true };
+
+  // national and other fixed-date days
+  if (md === "01-01") add("🎆", "ஆங்கிலப் புத்தாண்டு", "New Year's Day", "other", { ...H, short: ["புத்தாண்டு", "New Year"] });
+  if (md === "01-26") add("🇮🇳", "குடியரசு தினம்", "Republic Day", "national", { ...H, short: ["குடியரசு", "Republic"] });
+  if (md === "04-14") add("📘", "அம்பேத்கர் ஜெயந்தி", "Ambedkar Jayanti", "national", { ...H, short: ["அம்பேத்கர்", "Ambedkar"] });
+  if (md === "05-01") add("🛠️", "தொழிலாளர் தினம்", "May Day", "national", { ...H, short: ["மே தினம்", "May Day"] });
+  if (md === "08-15") add("🇮🇳", "சுதந்திர தினம்", "Independence Day", "national", { ...H, short: ["சுதந்திரம்", "Independence"] });
+  if (md === "10-02") add("🕊️", "காந்தி ஜெயந்தி", "Gandhi Jayanti", "national", { ...H, short: ["காந்தி", "Gandhi"] });
+  if (md === "12-25") add("🎄", "கிறிஸ்துமஸ்", "Christmas", "other", H);
+  if (iso === isoAddDays(easter(Number(iso.slice(0, 4))), -2)) add("✝️", "புனித வெள்ளி", "Good Friday", "other", { ...H, short: ["புனித வெள்ளி", "Good Friday"] });
 
   // solar-calendar days
-  if (month === 0 && day === 1) add("🎉", "தமிழ் புத்தாண்டு", "Tamil New Year");
-  if (nextTd.month === 9 && nextTd.day === 1) add("🔥", "போகி", "Bhogi");
-  if (month === 9 && day === 1) add("🍯", "தைப்பொங்கல்", "Thai Pongal");
-  if (month === 9 && day === 2) add("🐄", "மாட்டுப் பொங்கல்", "Mattu Pongal");
-  if (month === 9 && day === 3) add("👨‍👩‍👧", "காணும் பொங்கல்", "Kaanum Pongal");
-  if (month === 3 && day === 18) add("🌊", "ஆடிப்பெருக்கு", "Aadi Perukku");
+  if (month === 0 && day === 1) add("🌸", "தமிழ் புத்தாண்டு", "Tamil New Year", "tamil", { ...H, short: ["புத்தாண்டு", "Tamil NY"] });
+  if (nextTd.month === 9 && nextTd.day === 1) add("🔥", "போகி", "Bhogi", "tamil");
+  if (month === 9 && day === 1) add("🍯", "தைப்பொங்கல்", "Thai Pongal", "tamil", { ...H, short: ["பொங்கல்", "Pongal"] });
+  if (month === 9 && day === 2) {
+    add("🐄", "மாட்டுப் பொங்கல்", "Mattu Pongal", "tamil", { ...H, short: ["மாட்டுப் பொங்கல்", "Mattu Pongal"] });
+    add("📜", "திருவள்ளுவர் தினம்", "Thiruvalluvar Day", "tamil", { short: ["வள்ளுவர்", "Valluvar"] });
+  }
+  if (month === 9 && day === 3) {
+    add("👨‍👩‍👧", "காணும் பொங்கல்", "Kaanum Pongal", "tamil", { ...H, short: ["காணும் பொங்கல்", "Kaanum"] });
+    add("🌾", "உழவர் திருநாள்", "Uzhavar Thirunal", "tamil", { short: ["உழவர்", "Uzhavar"] });
+  }
+  if (month === 3 && day === 18) add("🌊", "ஆடிப்பெருக்கு", "Aadi Perukku", "tamil");
+  if (month === 11 && day === 1) add("🙏", "காரடையான் நோன்பு", "Karadaiyan Nombu", "tamil", { short: ["காரடையான்", "Karadaiyan"] });
 
   // solar month + star / tithi
-  if (month === 9 && d.nakRise === 7) add("🦚", "தைப்பூசம்", "Thaipusam");
-  if (month === 10 && d.nakRise === 9) add("🌊", "மாசி மகம்", "Masi Magam");
-  if (month === 11 && d.nakRise === 11) add("💐", "பங்குனி உத்திரம்", "Panguni Uthiram");
-  if (month === 1 && d.nakRise === 15) add("🦚", "வைகாசி விசாகம்", "Vaikasi Visakam");
-  if (month === 7 && nakAtSet(d.set) === 2) add("🪔", "திருக்கார்த்திகை தீபம்", "Karthigai Deepam");
-  if (month === 8 && d.sr === 10) add("🛕", "வைகுண்ட ஏகாதசி", "Vaikunta Ekadasi");
-  if (month === 0 && d.sr === 14) add("🌕", "சித்ரா பௌர்ணமி", "Chithra Pournami");
-  if (month === 3 && d.sr === 29) add("🌑", "ஆடி அமாவாசை", "Aadi Amavasai");
-  if (month === 9 && d.sr === 29) add("🌑", "தை அமாவாசை", "Thai Amavasai");
+  if (starIn(9, 7)) add("🦚", "தைப்பூசம்", "Thaipusam", "tamil", H);
+  if (starIn(10, 9)) add("🌊", "மாசி மகம்", "Masi Magam", "tamil");
+  if (starIn(11, 11)) add("💐", "பங்குனி உத்திரம்", "Panguni Uthiram", "tamil", { short: ["பங்குனி உத்திரம்", "Uthiram"] });
+  if (starIn(1, 15)) add("🦚", "வைகாசி விசாகம்", "Vaikasi Visakam", "tamil", { short: ["விசாகம்", "Visakam"] });
+  if (starIn(3, 10)) add("🌺", "ஆடிப்பூரம்", "Aadi Pooram", "tamil");
+  if (starIn(3, 2) || starIn(9, 2)) add("🦚", month === 3 ? "ஆடிக் கிருத்திகை" : "தைக் கிருத்திகை", month === 3 ? "Aadi Kiruthigai" : "Thai Kiruthigai", "tamil", { short: ["கிருத்திகை", "Kiruthigai"] });
+  if (starIn(4, 21)) add("🛶", "ஓணம்", "Onam", "hindu");
+  if (month === 7 && nakAtSet(d.set) === 2) add("🪔", "திருக்கார்த்திகை தீபம்", "Karthigai Deepam", "tamil", { short: ["கார்த்திகை தீபம்", "Deepam"] });
+  if (month === 8 && d.sr === 10) add("🛕", "வைகுண்ட ஏகாதசி", "Vaikunta Ekadasi", "tamil", { short: ["வைகுண்ட ஏகாதசி", "Vaikunta"] });
+  if (starIn(8, 5)) add("💃", "ஆருத்ரா தரிசனம்", "Arudra Darisanam", "tamil", { short: ["ஆருத்ரா", "Arudra"] });
+  if (starIn(8, 18)) add("🐒", "அனுமன் ஜெயந்தி", "Hanuman Jayanthi", "hindu", { short: ["அனுமன்", "Hanuman"] });
+  if (month === 0 && d.sr === 14) add("🌕", "சித்ரா பௌர்ணமி", "Chithra Pournami", "tamil", { short: ["சித்ரா பௌர்ணமி", "Chithra"] });
+  if (month === 3 && d.sr === 29) add("🌑", "ஆடி அமாவாசை", "Aadi Amavasai", "tamil", { short: ["ஆடி அமாவாசை", "Aadi Amavasai"] });
+  if (month === 9 && d.sr === 29) add("🌑", "தை அமாவாசை", "Thai Amavasai", "tamil", { short: ["தை அமாவாசை", "Thai Amavasai"] });
 
   // lunar-month festivals (checked only on the right tithi, so lunarMonth runs rarely)
   const tNoon = tithiAt(noon);
   const tMid = tithiAt(atIST(iso, 24));
-  if (tNoon === 8 && lm() === 0) add("🏹", "ஸ்ரீ ராம நவமி", "Sri Rama Navami");
-  if (tNoon === 3 && lm() === 5) add("🐘", "விநாயகர் சதுர்த்தி", "Vinayagar Chaturthi");
-  if (d.sr === 22 && lm() === 4) add("🪈", "கிருஷ்ண ஜெயந்தி", "Krishna Jayanthi");
-  if (d.sr === 8 && lm() === 6) add("📚", "சரஸ்வதி / ஆயுத பூஜை", "Saraswathi / Ayudha Pooja");
-  if (tithiAt(atIST(iso, 15)) === 9 && lm() === 6) add("🏹", "விஜயதசமி", "Vijayadasami");
-  if (d.sr === 28 && lm() === 6) add("🪔", "தீபாவளி", "Deepavali");
-  if (d.sr === 29 && lm() === 5) add("🌑", "மகாளய அமாவாசை", "Mahalaya Amavasai");
-  if (d.sr === 5 && lm() === 7) add("🦚", "கந்த சஷ்டி (சூரசம்ஹாரம்)", "Kanda Sashti");
-  if (tMid === 28 && lm() === 10) add("🕉️", "மகா சிவராத்திரி", "Maha Shivaratri");
+  /** The tithi is current at sunrise, or (when it never reaches a sunrise) it runs through noon. */
+  const holds = (t: number) => d.sr === t || (d.sr !== t && tNoon === t && tithiAt(sunTimes(isoAddDays(iso, 1)).rise) !== t);
+  if (holds(0) && lm() === 0) add("🌿", "யுகாதி", "Ugadi", "hindu");
+  if (tNoon === 8 && lm() === 0) add("🏹", "ஸ்ரீ ராம நவமி", "Sri Rama Navami", "hindu", { short: ["ராம நவமி", "Rama Navami"] });
+  if (tNoon === 2 && lm() === 1) add("💰", "அட்சய திருதியை", "Akshaya Tritiya", "hindu", { short: ["அட்சய திருதியை", "Akshaya"] });
+  if (d.sr === 14 && lm() === 1) add("☸️", "புத்த பூர்ணிமா", "Buddha Purnima", "other", { short: ["புத்த பூர்ணிமா", "Buddha"] });
+  if (d.sr === 14 && lm() === 3) add("🙏", "குரு பூர்ணிமா", "Guru Purnima", "hindu", { short: ["குரு பூர்ணிமா", "Guru"] });
+  if (d.weekday === 5 && tNoon >= 6 && tNoon <= 13 && lm() === 4) add("🪷", "வரலட்சுமி விரதம்", "Varalakshmi Vratham", "hindu", { short: ["வரலட்சுமி", "Varalakshmi"] });
+  if (d.sr === 14 && lm() === 4) add("🧵", "ஆவணி அவிட்டம் / ரக்ஷா பந்தன்", "Avani Avittam / Raksha Bandhan", "hindu", { short: ["ஆவணி அவிட்டம்", "Avittam"] });
+  if (d.sr === 22 && lm() === 4) add("🪈", "கிருஷ்ண ஜெயந்தி", "Krishna Jayanthi", "hindu", { ...H, short: ["கிருஷ்ண ஜெயந்தி", "Krishna"] });
+  if (tNoon === 3 && lm() === 5) add("🐘", "விநாயகர் சதுர்த்தி", "Vinayagar Chaturthi", "hindu", { ...H, short: ["விநாயகர் சதுர்த்தி", "Vinayagar"] });
+  if (d.sr === 29 && lmEnding() === 5) add("🌑", "மகாளய அமாவாசை", "Mahalaya Amavasai", "hindu", { short: ["மகாளய அமாவாசை", "Mahalaya"] });
+  if (holds(0) && lm() === 6) add("🪆", "நவராத்திரி ஆரம்பம்", "Navaratri begins", "hindu", { short: ["நவராத்திரி", "Navaratri"] });
+  if (d.sr === 8 && lm() === 6) add("📚", "சரஸ்வதி / ஆயுத பூஜை", "Saraswathi / Ayudha Pooja", "hindu", { ...H, short: ["ஆயுத பூஜை", "Ayudha Pooja"] });
+  if (tithiAt(atIST(iso, 15)) === 9 && lm() === 6) add("🏹", "விஜயதசமி", "Vijayadasami", "hindu", H);
+  if (d.sr === 28 && lm() === 6) add("🪔", "தீபாவளி", "Deepavali", "hindu", H);
+  if (d.sr === 5 && lm() === 7) add("🦚", "கந்த சஷ்டி (சூரசம்ஹாரம்)", "Kanda Sashti", "tamil", { short: ["கந்த சஷ்டி", "Kanda Sashti"] });
+  if (tMid === 28 && lm() === 10) add("🕉️", "மகா சிவராத்திரி", "Maha Shivaratri", "hindu", { short: ["சிவராத்திரி", "Shivaratri"] });
+  if (d.sr === 15 && lm() === 11) add("🎨", "ஹோலி", "Holi", "hindu");
   return out;
+}
+
+/** Easter Sunday (Gregorian, anonymous algorithm) as an ISO date. */
+function easter(y: number) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, dd = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - dd - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 const nakAtSet = (t: Date) => nakAt(t);
 

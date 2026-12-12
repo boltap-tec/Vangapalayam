@@ -23,6 +23,8 @@ import {
   yogaName,
   setSpecialDayEdits,
   type DayInfo,
+  type FestivalKind,
+  type FlagKey,
   type SpecialDayEdits,
 } from "@/lib/panchang";
 import { supabase } from "@/lib/supabase";
@@ -77,6 +79,68 @@ export function timeRange(a: [Date, Date], lang: "ta" | "en") {
   return lang === "ta" ? `${x} – ${y.split(" ")[1]}` : `${x.split(" ")[0]} – ${y}`;
 }
 
+/** Drawn moon for Pournami (glowing full moon) and Amavasai (dark new moon with a silver rim). */
+export function MoonIcon({ phase, size = 16 }: { phase: "full" | "new"; size?: number }) {
+  const id = `moon-${phase}`;
+  return phase === "full" ? (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="shrink-0" style={{ filter: "drop-shadow(0 0 3px rgba(251,191,36,.75))" }}>
+      <defs>
+        <radialGradient id={id} cx="38%" cy="35%" r="70%">
+          <stop offset="0%" stopColor="#FFFBEB" />
+          <stop offset="55%" stopColor="#FDE68A" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </radialGradient>
+      </defs>
+      <circle cx="16" cy="16" r="14" fill={`url(#${id})`} />
+      <circle cx="11" cy="12" r="2.6" fill="#F59E0B" opacity=".25" />
+      <circle cx="20" cy="19" r="3.4" fill="#F59E0B" opacity=".22" />
+      <circle cx="18" cy="9.5" r="1.5" fill="#F59E0B" opacity=".25" />
+    </svg>
+  ) : (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="shrink-0">
+      <defs>
+        <radialGradient id={id} cx="35%" cy="32%" r="75%">
+          <stop offset="0%" stopColor="#64748B" />
+          <stop offset="100%" stopColor="#0F172A" />
+        </radialGradient>
+      </defs>
+      <circle cx="16" cy="16" r="14" fill={`url(#${id})`} />
+      <path d="M8 7.5 A12 12 0 0 0 8 24.5" fill="none" stroke="#E2E8F0" strokeWidth="1.6" strokeLinecap="round" opacity=".85" />
+      <circle cx="16" cy="16" r="14" fill="none" stroke="#CBD5E1" strokeWidth="1" opacity=".6" />
+    </svg>
+  );
+}
+
+/** A festival's picture. Flag emoji don't draw on Windows (they show as "IN"), so the Indian flag is drawn. */
+export function FestIcon({ icon, size = 14 }: { icon: string; size?: number }) {
+  if (icon === "🇮🇳")
+    return (
+      <svg width={size * 1.25} height={size} viewBox="0 0 30 20" aria-hidden className="shrink-0 rounded-[2px] shadow-sm">
+        <rect width="30" height="20" fill="#fff" />
+        <rect width="30" height="6.67" fill="#FF9933" />
+        <rect y="13.33" width="30" height="6.67" fill="#138808" />
+        <circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" strokeWidth=".8" />
+        <circle cx="15" cy="10" r=".6" fill="#000080" />
+      </svg>
+    );
+  return <span style={{ fontSize: size, lineHeight: 1 }}>{icon}</span>;
+}
+
+/** A day marker's picture: drawn moons for Amavasai / Pournami, the emoji for the rest. */
+export function FlagIcon({ k, size = 14 }: { k: FlagKey; size?: number }) {
+  if (k === "pournami") return <MoonIcon phase="full" size={size} />;
+  if (k === "amavasai") return <MoonIcon phase="new" size={size} />;
+  return <span style={{ fontSize: size * 0.9, lineHeight: 1 }}>{FLAGS[k].icon}</span>;
+}
+
+/** Colours for each kind of festival: chip gradient, light cell background, name colour. */
+export const FEST_STYLE: Record<FestivalKind, { chip: string; cell: string; text: string }> = {
+  tamil: { chip: "bg-gradient-to-r from-saffron-500 to-maroon-600 text-white", cell: "bg-gradient-to-b from-orange-50 to-amber-100 ring-1 ring-saffron-300", text: "text-maroon-700" },
+  hindu: { chip: "bg-gradient-to-r from-rose-500 to-fuchsia-600 text-white", cell: "bg-gradient-to-b from-rose-50 to-pink-100 ring-1 ring-rose-300", text: "text-rose-700" },
+  national: { chip: "bg-gradient-to-r from-orange-400 via-white to-green-500 text-slate-900 ring-1 ring-slate-200", cell: "bg-gradient-to-b from-orange-50 via-white to-green-50 ring-1 ring-green-300", text: "text-green-800" },
+  other: { chip: "bg-gradient-to-r from-sky-500 to-indigo-600 text-white", cell: "bg-gradient-to-b from-sky-50 to-indigo-100 ring-1 ring-sky-300", text: "text-indigo-700" },
+};
+
 /** The day's markers and festivals as small chips. */
 export function DayChips({ d, size = "md" }: { d: DayInfo; size?: "sm" | "md" }) {
   const { lang } = useApp();
@@ -84,13 +148,14 @@ export function DayChips({ d, size = "md" }: { d: DayInfo; size?: "sm" | "md" })
   return (
     <div className="flex flex-wrap gap-1.5">
       {d.festivals.map((f) => (
-        <span key={f.en} className={`rounded-full bg-gradient-to-r from-saffron-500 to-maroon-600 font-bold text-white shadow-sm ${cls}`}>
-          {f.icon} {lang === "ta" ? f.ta : f.en}
+        <span key={f.en} className={`inline-flex items-center gap-1 rounded-full font-bold shadow-sm ${FEST_STYLE[f.kind].chip} ${cls}`}>
+          <FestIcon icon={f.icon} size={size === "sm" ? 12 : 14} /> {lang === "ta" ? f.ta : f.en}
+          {f.holiday && <span className="rounded-full bg-white/85 px-1.5 text-[9px] font-extrabold text-red-600">{lang === "ta" ? "விடுமுறை" : "Holiday"}</span>}
         </span>
       ))}
       {d.flags.map((k) => (
-        <span key={k} className={`rounded-full font-semibold ${FLAGS[k].tone} ${cls}`}>
-          {FLAGS[k].icon} {lang === "ta" ? FLAGS[k].ta : FLAGS[k].en}
+        <span key={k} className={`inline-flex items-center gap-1 rounded-full font-semibold ${FLAGS[k].tone} ${cls}`}>
+          <FlagIcon k={k} size={size === "sm" ? 13 : 15} /> {lang === "ta" ? FLAGS[k].ta : FLAGS[k].en}
         </span>
       ))}
     </div>
@@ -136,9 +201,28 @@ export function DaySheet({ d }: { d: DayInfo }) {
             <div className="text-xs text-white/75">{L(`${d.tamil.year} ஆண்டு`, `${d.tamil.yearEn} year`)}</div>
           </div>
         </div>
-        {(d.festivals.length > 0 || d.flags.length > 0) && (
+        {d.festivals.length > 0 && (
+          <div className="relative mt-3 flex flex-wrap gap-2">
+            {d.festivals.map((f, i) => (
+              <motion.div
+                key={f.en}
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1, y: [0, -4, 0] }}
+                transition={{ delay: 0.1 * i, y: { repeat: Infinity, duration: 2.4, ease: "easeInOut", delay: 0.4 } }}
+                className="flex items-center gap-2 rounded-2xl bg-white/15 py-1.5 pl-1.5 pr-3 ring-1 ring-white/25 backdrop-blur"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white shadow"><FestIcon icon={f.icon} size={24} /></span>
+                <span className="font-display text-base font-extrabold leading-tight">
+                  {lang === "ta" ? f.ta : f.en}
+                  {f.holiday && <span className="block text-[11px] font-bold text-gold-300">{L("அரசு விடுமுறை", "Government holiday")}</span>}
+                </span>
+              </motion.div>
+            ))}
+          </div>
+        )}
+        {d.flags.length > 0 && (
           <div className="relative mt-3">
-            <DayChips d={d} />
+            <DayChips d={{ ...d, festivals: [] }} />
           </div>
         )}
       </div>
@@ -333,7 +417,7 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
       <Link href="/rasi" className="block rounded-2xl bg-gradient-to-r from-saffron-500 to-maroon-600 text-sm font-bold text-white shadow-sm">
         <motion.span {...hoverParent} className="flex items-center justify-between gap-2 px-3 py-2">
           <span className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20" style={{ color: NAV_STYLE["/rasi"].c }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm" style={{ color: NAV_STYLE["/rasi"].d }}>
               <AnimIcon href="/rasi"><Sparkles size={18} /></AnimIcon>
             </span>
             {L("இன்றைய ராசி பலன்", "Today's rasi palan")}
@@ -344,7 +428,7 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
       <Link href="/life" className="block rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-700 text-sm font-bold text-white shadow-sm">
         <motion.span {...hoverParent} className="flex items-center justify-between gap-2 px-3 py-2">
           <span className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20" style={{ color: NAV_STYLE["/life"].c }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm" style={{ color: NAV_STYLE["/life"].d }}>
               <AnimIcon href="/life"><Flower2 size={18} /></AnimIcon>
             </span>
             {L("இறப்பு / பிறப்பு கணிப்பு", "Death / birth calculator")}

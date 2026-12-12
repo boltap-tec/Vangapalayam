@@ -5,14 +5,14 @@ import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { useApp } from "@/components/Providers";
 import Link from "next/link";
-import { DayChips, DaySheet, engMonth, saveSpecialDayEdits, useSpecialDaysVersion } from "@/components/Panchang";
+import { DayChips, DaySheet, FEST_STYLE, FestIcon, FlagIcon, MoonIcon, engMonth, saveSpecialDayEdits, useSpecialDaysVersion } from "@/components/Panchang";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { FLAGS, PUBLISHED_YEARS, TAMIL_MONTHS, getMonth, getSpecialDayEdits, isoToday, type DayInfo, type FlagKey } from "@/lib/panchang";
 
 const WEEK_SHORT_TA = ["ஞா", "தி", "செ", "பு", "வி", "வெ", "ச"];
 const WEEK_SHORT_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** Markers worth an icon in the small month cells (most important first). */
-const CELL_FLAGS: FlagKey[] = ["muhurtham", "amavasai", "pournami", "pradosham", "ekadasi", "karthigai", "sashti", "sankatahara", "shivaratri", "thiruvonam", "chaturthi"];
+const CELL_FLAGS: FlagKey[] = ["pournami", "amavasai", "muhurtham", "pradosham", "ekadasi", "karthigai", "sashti", "sankatahara", "shivaratri", "thiruvonam", "chaturthi"];
 
 export default function CalendarPage() {
   const { lang, profile, toast } = useApp();
@@ -122,8 +122,19 @@ export default function CalendarPage() {
               ? days.map((d) => {
                   const isSel = d.iso === selected?.iso;
                   const isToday = d.iso === today;
-                  const icons = CELL_FLAGS.filter((f) => d.flags.includes(f)).slice(0, 2).map((f) => FLAGS[f].icon);
-                  const fest = d.festivals.length > 0;
+                  const marks = CELL_FLAGS.filter((f) => d.flags.includes(f));
+                  const fest = d.festivals[0];
+                  const holiday = d.festivals.some((f) => f.holiday);
+                  const moon = d.flags.includes("pournami") ? "full" : d.flags.includes("amavasai") ? "new" : null;
+                  const bg = isSel
+                    ? "bg-maroon-600 text-white shadow-lg"
+                    : fest
+                      ? FEST_STYLE[fest.kind].cell
+                      : moon === "full"
+                        ? "bg-gradient-to-b from-yellow-50 to-amber-100 ring-1 ring-amber-200"
+                        : moon === "new"
+                          ? "bg-gradient-to-b from-slate-50 to-slate-200 ring-1 ring-slate-300"
+                          : "bg-amber-50/60 hover:bg-amber-100";
                   return (
                     <motion.button
                       key={d.iso}
@@ -132,18 +143,22 @@ export default function CalendarPage() {
                         setSel(d.iso);
                         if (window.innerWidth < 1024) window.scrollTo({ top: 0, behavior: "smooth" });
                       }}
-                      className={`relative flex min-h-[58px] flex-col items-center rounded-xl px-0.5 pb-1 pt-1 transition ${
-                        isSel ? "bg-maroon-600 text-white shadow-lg" : fest ? "bg-orange-50 ring-1 ring-saffron-300" : "bg-amber-50/60 hover:bg-amber-100"
-                      } ${isToday && !isSel ? "ring-2 ring-saffron-500" : ""}`}
+                      title={[...d.festivals.map((f) => L(f.ta, f.en)), ...d.flags.map((f) => L(FLAGS[f].ta, FLAGS[f].en))].join(" · ")}
+                      className={`relative flex min-h-[70px] flex-col items-center rounded-xl px-0.5 pb-1 pt-1 transition ${bg} ${isToday && !isSel ? "ring-2 ring-saffron-500" : ""}`}
                     >
-                      <span className={`font-display text-base font-extrabold leading-tight ${!isSel && d.weekday === 0 ? "text-red-600" : ""}`}>
+                      <span className={`font-display text-base font-extrabold leading-tight ${!isSel && (d.weekday === 0 || holiday) ? "text-red-600" : ""}`}>
                         {Number(d.iso.slice(8))}
                       </span>
                       <span className={`text-[10px] leading-none ${isSel ? "text-gold-300" : "text-saffron-700"}`}>{d.tamil.day}</span>
-                      <span className="mt-0.5 h-4 text-[11px] leading-none">
-                        {fest && "🎉"}
-                        {icons.slice(0, fest ? 1 : 2).join("")}
+                      <span className="mt-1 flex h-[18px] items-center justify-center gap-0.5 leading-none">
+                        {fest && <FestIcon icon={fest.icon} size={16} />}
+                        {marks.slice(0, fest ? 1 : 2).map((f) => <FlagIcon key={f} k={f} size={fest ? 14 : 17} />)}
                       </span>
+                      {fest && (
+                        <span className={`mt-0.5 hidden w-full px-0.5 text-[8.5px] font-bold leading-[10px] sm:line-clamp-2 ${isSel ? "text-white" : FEST_STYLE[fest.kind].text}`}>
+                          {L((fest.short ?? [fest.ta, fest.en])[0], (fest.short ?? [fest.ta, fest.en])[1])}
+                        </span>
+                      )}
                       {d.flags.includes("karinaal") ? (
                         <span className={`absolute right-1 top-1 h-2 w-2 rounded-full ${isSel ? "bg-white" : "bg-neutral-900"}`} />
                       ) : (
@@ -152,20 +167,28 @@ export default function CalendarPage() {
                     </motion.button>
                   );
                 })
-              : Array.from({ length: 30 }).map((_, i) => <Skeleton key={i} className="h-[58px]" />)}
+              : Array.from({ length: 30 }).map((_, i) => <Skeleton key={i} className="h-[70px]" />)}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-amber-900/65">
-            <span>🎉 {L("விழா", "Festival")}</span>
-            <span>💍 {L("சுப முகூர்த்தம்", "Muhurtham")}</span>
-            <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-neutral-900 align-middle" />{L("கரிநாள்", "Karinaal")}</span>
-            <span>🌑 {L("அமாவாசை", "Amavasai")}</span>
-            <span>🌕 {L("பௌர்ணமி", "Pournami")}</span>
-            <span>🔱 {L("பிரதோஷம்", "Pradosham")}</span>
-            <span>🪷 {L("ஏகாதசி", "Ekadasi")}</span>
-            <span>🪔 {L("கிருத்திகை", "Kiruthigai")}</span>
-            <span>🦚 {L("சஷ்டி", "Sashti")}</span>
-            <span><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-stone-400 align-middle" />{L("அஷ்டமி / நவமி", "Ashtami / Navami")}</span>
+          <div className="mt-3 space-y-2 text-[11px] text-amber-900/70">
+            <div className="flex flex-wrap gap-1.5">
+              <span className={`rounded-full px-2 py-0.5 font-bold ${FEST_STYLE.tamil.chip}`}>🍯 {L("தமிழ் விழா", "Tamil festival")}</span>
+              <span className={`rounded-full px-2 py-0.5 font-bold ${FEST_STYLE.hindu.chip}`}>🪔 {L("இந்து பண்டிகை", "Hindu festival")}</span>
+              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${FEST_STYLE.national.chip}`}><FestIcon icon="🇮🇳" size={10} /> {L("தேசிய நாள்", "National day")}</span>
+              <span className={`rounded-full px-2 py-0.5 font-bold ${FEST_STYLE.other.chip}`}>🎄 {L("பிற", "Other")}</span>
+              <span className="rounded-full bg-white px-2 py-0.5 font-bold text-red-600 ring-1 ring-red-200">{L("சிவப்பு எண் = விடுமுறை", "Red date = holiday")}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1"><MoonIcon phase="full" size={14} /> {L("பௌர்ணமி", "Pournami")}</span>
+              <span className="inline-flex items-center gap-1"><MoonIcon phase="new" size={14} /> {L("அமாவாசை", "Amavasai")}</span>
+              <span>💍 {L("சுப முகூர்த்தம்", "Muhurtham")}</span>
+              <span>🔱 {L("பிரதோஷம்", "Pradosham")}</span>
+              <span>🪷 {L("ஏகாதசி", "Ekadasi")}</span>
+              <span>🪔 {L("கிருத்திகை", "Kiruthigai")}</span>
+              <span>🦚 {L("சஷ்டி", "Sashti")}</span>
+              <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-neutral-900 align-middle" />{L("கரிநாள்", "Karinaal")}</span>
+              <span><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-stone-400 align-middle" />{L("அஷ்டமி / நவமி", "Ashtami / Navami")}</span>
+            </div>
           </div>
         </section>
       </div>
@@ -179,8 +202,21 @@ export default function CalendarPage() {
             {special.map((d) => (
               <li key={d.iso}>
                 <button onClick={() => { setSel(d.iso); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center gap-3 py-2.5 text-left">
-                  <div className="w-14 shrink-0 text-center">
-                    <div className="font-display text-xl font-extrabold leading-none text-maroon-800">{Number(d.iso.slice(8))}</div>
+                  {(() => {
+                    const f = d.festivals[0];
+                    const moon = d.flags.includes("pournami") ? "full" : d.flags.includes("amavasai") ? "new" : null;
+                    return (
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xl shadow-sm ${
+                          f ? FEST_STYLE[f.kind].chip : moon === "full" ? "bg-amber-50 ring-1 ring-amber-200" : moon === "new" ? "bg-slate-800" : "bg-amber-50 ring-1 ring-amber-100"
+                        }`}
+                      >
+                        {f ? <FestIcon icon={f.icon} size={20} /> : moon ? <MoonIcon phase={moon} size={24} /> : d.flags.filter(shown)[0] ? <FlagIcon k={d.flags.filter(shown)[0]} size={20} /> : "📅"}
+                      </span>
+                    );
+                  })()}
+                  <div className="w-12 shrink-0 text-center">
+                    <div className={`font-display text-xl font-extrabold leading-none ${d.festivals.some((f) => f.holiday) || d.weekday === 0 ? "text-red-600" : "text-maroon-800"}`}>{Number(d.iso.slice(8))}</div>
                     <div className="text-[10px] text-amber-900/60">{L(TAMIL_MONTHS[d.tamil.month][0], TAMIL_MONTHS[d.tamil.month][1])} {d.tamil.day}</div>
                   </div>
                   <div className="min-w-0 flex-1">
