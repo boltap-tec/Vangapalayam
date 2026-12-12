@@ -14,7 +14,10 @@ import {
   fmtEnd,
   fmtTime,
   getDay,
+  gowri,
+  GOWRI,
   isoToday,
+  nallaNeram,
   karanaName,
   yogaName,
   type DayInfo,
@@ -108,6 +111,12 @@ export function DaySheet({ d }: { d: DayInfo }) {
         <Row label={L("⭐ நட்சத்திரம்", "⭐ Star")} value={list(d.nakshatra.map((x) => ({ name: L(NAKSHATRA[x.value][0], NAKSHATRA[x.value][1]), end: x.end })))} />
         <Row label={L("🔗 யோகம்", "🔗 Yogam")} value={list(d.yoga.map((x) => ({ name: L(yogaName(x.value)[0], yogaName(x.value)[1]), end: x.end })))} />
         <Row label={L("➗ கரணம்", "➗ Karanam")} value={list(d.karana.slice(0, 2).map((x) => ({ name: L(karanaName(x.value)[0], karanaName(x.value)[1]), end: x.end })))} />
+        <Row
+          label={L("✨ நல்ல நேரம்", "✨ Nalla neram")}
+          value={nallaNeram(d).map((r, i) => (
+            <div key={i} className="text-emerald-700">{timeRange(r, lang)}</div>
+          ))}
+        />
         <Row label={L("🚫 ராகு காலம்", "🚫 Rahu kalam")} value={span(d.rahu)} bad />
         <Row label={L("🚫 எமகண்டம்", "🚫 Yamagandam")} value={span(d.yama)} bad />
         <Row label={L("⏳ குளிகை", "⏳ Kuligai")} value={span(d.kuligai)} />
@@ -115,7 +124,52 @@ export function DaySheet({ d }: { d: DayInfo }) {
         <Row label={L("🌘 சந்திராஷ்டமம்", "🌘 Chandrashtamam")} value={`${L(RASI[d.chandrashtamam][0], RASI[d.chandrashtamam][1])} ${L("ராசி", "rasi")}`} />
         <Row label={L("🌙 சந்திரன் ராசி", "🌙 Moon sign")} value={L(RASI[d.moonRasi][0], RASI[d.moonRasi][1])} />
       </dl>
+      <GowriTable iso={d.iso} />
     </motion.div>
+  );
+}
+
+/** Gowri panchangam: 8 day and 8 night periods, good ones in green. */
+function GowriTable({ iso }: { iso: string }) {
+  const { lang } = useApp();
+  const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
+  const g = gowri(iso);
+  const now = useNow();
+  const col = (title: string, slots: ReturnType<typeof gowri>["day"]) => (
+    <div>
+      <div className="mb-1.5 text-xs font-bold text-amber-900/60">{title}</div>
+      <ul className="space-y-1">
+        {slots.map((x, i) => {
+          const live = now >= x.start.getTime() && now < x.end.getTime();
+          return (
+            <li
+              key={i}
+              className={`flex items-center justify-between gap-1 rounded-lg px-1.5 py-1 text-[11px] sm:px-2 sm:text-xs ${
+                x.good ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"
+              } ${live ? "ring-2 ring-saffron-500" : ""}`}
+            >
+              <span className="whitespace-nowrap font-bold">{L(GOWRI[x.name][0], GOWRI[x.name][1])}</span>
+              <span className="whitespace-nowrap tabular-nums">{fmtTime(x.start, lang)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+  return (
+    <div className="border-t border-amber-100 p-4">
+      <div className="mb-2 font-display text-base font-bold text-maroon-800">🪷 {L("கௌரி பஞ்சாங்கம்", "Gowri panchangam")}</div>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {col(L("☀️ பகல் (தொடக்க நேரம்)", "☀️ Day (start time)"), g.day)}
+        {col(L("🌙 இரவு (தொடக்க நேரம்)", "🌙 Night (start time)"), g.night)}
+      </div>
+      <div className="mt-2 text-[11px] text-amber-900/55">
+        {L(
+          "பச்சை = நல்லது (அமிர்தம், உத்தி, லாபம், தனம், சுகம்) · சிவப்பு = தவிர்க்கவும் (ரோகம், சோரம், விஷம்). நல்ல நேரம் = கௌரி நல்ல நேரத்தில் ராகு, எமகண்டம், குளிகை நீக்கியது.",
+          "Green = good (Amirdha, Uthi, Laabam, Dhanam, Sugam) · Red = avoid (Rogam, Soram, Visham). Nalla neram = good Gowri times with Rahu, Yamagandam and Kuligai removed."
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -128,11 +182,32 @@ function Row({ label, value, bad }: { label: string; value: React.ReactNode; bad
   );
 }
 
+/** Current time, refreshed every minute (0 until mounted). */
+function useNow() {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 60_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, []);
+  return now;
+}
+
+/** The nalla neram period now running or next today. */
+function nextGood(d: DayInfo, now: number): [Date, Date] | null {
+  return nallaNeram(d).find(([, b]) => b.getTime() > now) ?? null;
+}
+
 /** Small home-page card: today's Tamil date, tithi, star and Rahu kalam. */
 export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
   const { lang } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [d, setD] = useState<DayInfo | null>(null);
+  const now = useNow();
   useEffect(() => {
     // worked out after the page shows, so it never slows the first paint
     const id = setTimeout(() => setD(getDay(isoToday())), 50);
@@ -141,6 +216,7 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
   if (!d) return null;
   const tm = TAMIL_MONTHS[d.tamil.month];
   const t = d.tithi[0].value;
+  const good = nextGood(d, now);
   return (
     <Link href="/calendar" className={`block ${className}`}>
       <motion.div
@@ -161,6 +237,7 @@ export function TodayPanchang({ className = "mb-6" }: { className?: string }) {
             {L(t.ta, t.en)} · {L(NAKSHATRA[d.nakshatra[0].value][0], NAKSHATRA[d.nakshatra[0].value][1])}
           </div>
           <div className="text-xs">
+            {good && <span className="mr-2 font-semibold text-emerald-700">✨ {timeRange(good, lang)}</span>}
             <span className="font-semibold text-red-700">
               {L("ராகு", "Rahu")} {timeRange(d.rahu, lang)}
             </span>

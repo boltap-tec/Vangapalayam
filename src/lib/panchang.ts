@@ -487,3 +487,82 @@ export function nextThithi(info: DeathInfo, deathIso: string, from = isoToday())
   }
   return null;
 }
+
+// ---------- Gowri panchangam & nalla neram ----------
+/**
+ * Gowri names: [Tamil, English, good?]. Sequences per weekday (Sun..Sat), from
+ * the Pambu Panchangam table (as published on drikpanchang, checked Dec 2026).
+ * Day = sunrise→sunset in 8 equal parts; night = sunset→next sunrise in 8.
+ */
+export const GOWRI: [string, string, boolean][] = [
+  ["அமிர்தம்", "Amirdha", true], // 0
+  ["உத்தி", "Uthi", true], // 1
+  ["ரோகம்", "Rogam", false], // 2
+  ["லாபம்", "Laabam", true], // 3
+  ["தனம்", "Dhanam", true], // 4
+  ["சுகம்", "Sugam", true], // 5
+  ["சோரம்", "Soram", false], // 6
+  ["விஷம்", "Visham", false], // 7
+];
+const A = 0, U = 1, R = 2, L = 3, D = 4, S = 5, C = 6, V = 7;
+const GOWRI_DAY = [
+  [U, A, R, L, D, S, C, V], // Sun
+  [A, V, R, L, D, S, C, U], // Mon
+  [R, L, D, S, C, U, V, A], // Tue
+  [L, D, S, C, V, U, A, R], // Wed
+  [D, S, C, U, A, V, R, L], // Thu
+  [S, C, U, V, A, R, L, D], // Fri
+  [C, U, V, A, R, L, D, S], // Sat
+];
+const GOWRI_NIGHT = [
+  [D, S, C, V, U, A, R, L],
+  [S, C, U, A, V, R, L, D],
+  [C, U, V, A, R, L, D, S],
+  [U, A, R, L, D, S, C, V],
+  [A, V, R, L, D, S, C, U],
+  [R, L, D, S, C, U, V, A],
+  [L, D, S, C, U, V, A, C],
+];
+
+export interface GowriSlot { name: number; start: Date; end: Date; good: boolean }
+
+export function gowri(iso: string) {
+  const { rise, set } = sunTimes(iso);
+  const next = sunTimes(isoAddDays(iso, 1)).rise;
+  const wd = new Date(iso + "T00:00:00Z").getUTCDay();
+  const cut = (from: Date, to: Date, seq: number[]): GowriSlot[] => {
+    const step = (to.getTime() - from.getTime()) / 8;
+    return seq.map((n, i) => ({ name: n, start: new Date(from.getTime() + i * step), end: new Date(from.getTime() + (i + 1) * step), good: GOWRI[n][2] }));
+  };
+  return { day: cut(rise, set, GOWRI_DAY[wd]), night: cut(set, next, GOWRI_NIGHT[wd]) };
+}
+
+/**
+ * Nalla neram: the good Gowri periods of the day and evening (till 10 pm) with
+ * Rahu kalam, Yamagandam and Kuligai cut out; pieces shorter than 15 min dropped.
+ */
+export function nallaNeram(d: DayInfo): [Date, Date][] {
+  const g = gowri(d.iso);
+  const late = atIST(d.iso, 22).getTime();
+  const bad = [d.rahu, d.yama, d.kuligai].map(([a, b]) => [a.getTime(), b.getTime()] as const);
+  let pieces: [number, number][] = [...g.day, ...g.night]
+    .filter((s) => s.good && s.start.getTime() < late)
+    .map((s) => [s.start.getTime(), Math.min(s.end.getTime(), late)]);
+  for (const [a, b] of bad) {
+    pieces = pieces.flatMap(([x, y]): [number, number][] => {
+      if (b <= x || a >= y) return [[x, y]];
+      const out: [number, number][] = [];
+      if (a > x) out.push([x, a]);
+      if (b < y) out.push([b, y]);
+      return out;
+    });
+  }
+  // join touching pieces, drop slivers
+  const merged: [number, number][] = [];
+  for (const p of pieces.sort((p, q) => p[0] - q[0])) {
+    const last = merged[merged.length - 1];
+    if (last && p[0] - last[1] < 60_000) last[1] = Math.max(last[1], p[1]);
+    else merged.push([...p]);
+  }
+  return merged.filter(([x, y]) => y - x >= 15 * 60_000).map(([x, y]) => [new Date(x), new Date(y)]);
+}
