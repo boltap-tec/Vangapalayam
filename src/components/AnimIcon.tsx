@@ -49,6 +49,7 @@ export const NAV_STYLE: Record<string, { c: string; d: string; a: AnimName }> = 
   "/notices": { c: "#FB923C", d: "#C2410C", a: "shout" },
   "/history": { c: "#D8B4FE", d: "#9333EA", a: "unroll" },
   "/users": { c: "#6EE7B7", d: "#047857", a: "guard" },
+  "/settings": { c: "#CBD5E1", d: "#475569", a: "spin" },
   "/me": { c: "#93C5FD", d: "#2563EB", a: "nod" },
 };
 

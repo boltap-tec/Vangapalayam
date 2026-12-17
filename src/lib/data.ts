@@ -77,10 +77,76 @@ export function loadPayments(filter?: { from?: string; to?: string; kulamId?: nu
   });
 }
 
+// ---- message wording: super can change it on /settings (settings key "msg_templates") ----
+
+/** Editable message wording. {placeholders} are filled in when a message is made. */
+export type MsgTemplates = {
+  donation: string;
+  taxHeader: string;
+  taxNote: string;
+  taxBank: string;
+  receiptSms: string;
+};
+export const MSG_KEY = "msg_templates";
+export const DEFAULT_MSG: MsgTemplates = {
+  donation: [
+    "திரு/திருமதி {name} அவர்களே,",
+    "நீங்கள் வாங்கப்பாளையம் திருக்கோவிலின் புனித பணிகள் சிறப்பாக நடைபெற நன்கொடை வழங்கியதற்காக, எங்கள் கோவில் நிர்வாகம் சார்பாக மனமார்ந்த நன்றியை தெரிவித்துக்கொள்கிறோம்.",
+    "",
+    "இனிய அருளும் ஆசீர்வாதமும் உங்கள் குடும்பத்தில் எப்போதும் நிலவட்டும்.",
+    "",
+    "Receipt Details:",
+    "Rec_No-{receipt_no}, Date: {date}    Amount Paid: Rs. {amount}/-",
+  ].join("\n"),
+  taxHeader: "Ref Number {ref}, திரு/திருமதி {name}, வாங்கப்பாளையம் கோவில் வரி விபரம் -",
+  taxNote:
+    "வரியை தவணை முறையிலோ அல்லது மொத்தமாகவோ கொடுக்குமாறு அன்புடன் கேட்டுக்கொள்கிறோம். உங்களின் ஒத்துழைப்புக்கு நன்றி. அனைவரின் ஒத்துழைப்பே நம் வாங்கப்பாளையம் திருக்கோவில் பணி சிறப்பாக நடைபெற உதவும். நன்றி.",
+  taxBank: "Those willing to pay by account can pay directly to the temple account.",
+  receiptSms: [
+    "வாங்கப்பாளையம் கோவில்: {name} ({ref})",
+    "{book}ரசீது #{receipt_no}, {date}, Rs.{amount} பெறப்பட்டது.",
+    "நிலுவை Rs.{pending}{old_pending}. நன்றி.",
+  ].join("\n"),
+};
+
+let msgCache: MsgTemplates = DEFAULT_MSG;
+let msgLoad: Promise<MsgTemplates> | null = null;
 let bankCache: string | null = null;
+
+/** Load the saved wording once (the app calls this at sign-in); messages fall back to the defaults. */
+export function loadMsgTemplates(force = false): Promise<MsgTemplates> {
+  if (force) msgLoad = null;
+  msgLoad ??= Promise.resolve(supabase().from("settings").select("value").eq("key", MSG_KEY).maybeSingle()).then(({ data }) => {
+    try {
+      const saved = data?.value ? (JSON.parse(data.value) as Partial<MsgTemplates>) : {};
+      msgCache = { ...DEFAULT_MSG, ...Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === "string" && v.trim())) };
+    } catch {
+      msgCache = DEFAULT_MSG;
+    }
+    return msgCache;
+  });
+  return msgLoad;
+}
+export const msgTemplates = () => msgCache;
+
+/** After saving on /settings: use the new wording straight away. */
+export function setMsgCache(m: MsgTemplates, bank?: string) {
+  msgCache = m;
+  msgLoad = Promise.resolve(m);
+  if (bank !== undefined) bankCache = bank;
+}
+
+/** Fill {name}, {amount}… in a template. Unknown {words} are left as they are. */
+export function fillTemplate(tpl: string, vars: Record<string, string | number>) {
+  return tpl.replace(/\{(\w+)\}/g, (all, k: string) => (k in vars ? String(vars[k]) : all));
+}
+
 export async function bankDetails(): Promise<string> {
   if (bankCache !== null) return bankCache;
-  const { data } = await supabase().from("settings").select("value").eq("key", "bank_details").maybeSingle();
+  const [{ data }] = await Promise.all([
+    supabase().from("settings").select("value").eq("key", "bank_details").maybeSingle(),
+    loadMsgTemplates(),
+  ]);
   const v: string = data?.value ?? "";
   bankCache = v;
   return v;
@@ -98,13 +164,15 @@ export function taxMessage(
   bank: string,
   last?: PaymentDetail,
   oldPayments: PaymentDetail[] = [],
-  lastBook: Book = "new"
+  lastBook: Book = "new",
+  tpl: MsgTemplates = msgCache
 ) {
   const lines = recLines(payments);
   const oldLines = recLines(oldPayments);
   const hasOld = Number(m.old_tax) > 0;
+  const vars = { name: m.name, ref: m.ref_number };
   return [
-    `Ref Number ${m.ref_number}, திரு/திருமதி ${m.name}, வாங்கப்பாளையம் கோவில் வரி விபரம் -`,
+    fillTemplate(tpl.taxHeader, vars),
     "",
     `*புதிய வரி*`,
     `புதிய வரி Rs.${Number(m.new_tax)}/-`,
@@ -116,9 +184,9 @@ export function taxMessage(
     hasOld ? `செலுத்தப்பட்டது Rs.${Number(m.old_paid)}/-` : null,
     hasOld ? `நிலுவை Rs.${Number(m.old_pending)}/-` : null,
     "",
-    "வரியை தவணை முறையிலோ அல்லது மொத்தமாகவோ கொடுக்குமாறு அன்புடன் கேட்டுக்கொள்கிறோம். உங்களின் ஒத்துழைப்புக்கு நன்றி. அனைவரின் ஒத்துழைப்பே நம் வாங்கப்பாளையம் திருக்கோவில் பணி சிறப்பாக நடைபெற உதவும். நன்றி.",
+    fillTemplate(tpl.taxNote, vars),
     "",
-    bank ? `Those willing to pay by account can pay directly to the temple account.\n${bank}` : "",
+    bank ? `${fillTemplate(tpl.taxBank, vars)}\n${bank}` : "",
     "",
     "New Tax Receipt Details:",
     lines.length ? lines.join("\n") : "No entries found",
@@ -135,13 +203,19 @@ export function taxMessage(
 }
 
 /** Short receipt for SMS (Tamil SMS is billed per 70 characters, so keep it brief). */
-export function receiptSms(m: MemberSummary, p: PaymentDetail, book: Book = "new") {
+export function receiptSms(m: MemberSummary, p: PaymentDetail, book: Book = "new", tpl: MsgTemplates = msgCache) {
   const hasOld = Number(m.old_tax) > 0;
-  return [
-    `வாங்கப்பாளையம் கோவில்: ${m.name} (${m.ref_number})`,
-    `${book === "old" ? "பழைய வரி " : ""}ரசீது #${p.receipt_no}, ${fmtDate(p.paid_on)}, Rs.${Number(p.amount)} பெறப்பட்டது.`,
-    `நிலுவை Rs.${Number(m.new_pending)}${hasOld ? `, பழைய நிலுவை Rs.${Number(m.old_pending)}` : ""}. நன்றி.`,
-  ].join("\n");
+  return fillTemplate(tpl.receiptSms, {
+    name: m.name,
+    ref: m.ref_number,
+    book: book === "old" ? "பழைய வரி " : "",
+    receipt_no: p.receipt_no,
+    date: fmtDate(p.paid_on),
+    amount: Number(p.amount),
+    mode: p.mode,
+    pending: Number(m.new_pending),
+    old_pending: hasOld ? `, பழைய நிலுவை Rs.${Number(m.old_pending)}` : "",
+  });
 }
 
 export function smsUrl(phone: string | null | undefined, text: string) {
@@ -153,16 +227,17 @@ export function openSms(url: string) {
   window.location.href = url;
 }
 
-export function donationMessage(d: { name: string; receipt_no: number; paid_on: string; amount: number }) {
-  return [
-    `திரு/திருமதி ${d.name} அவர்களே,`,
-    "நீங்கள் வாங்கப்பாளையம் திருக்கோவிலின் புனித பணிகள் சிறப்பாக நடைபெற நன்கொடை வழங்கியதற்காக, எங்கள் கோவில் நிர்வாகம் சார்பாக மனமார்ந்த நன்றியை தெரிவித்துக்கொள்கிறோம்.",
-    "",
-    "இனிய அருளும் ஆசீர்வாதமும் உங்கள் குடும்பத்தில் எப்போதும் நிலவட்டும்.",
-    "",
-    "Receipt Details:",
-    `Rec_No-${d.receipt_no}, Date: ${fmtDate(d.paid_on)}    Amount Paid: Rs. ${Number(d.amount)}/-`,
-  ].join("\n");
+export function donationMessage(
+  d: { name: string; receipt_no: number; paid_on: string; amount: number; mode?: string | null },
+  tpl: MsgTemplates = msgCache
+) {
+  return fillTemplate(tpl.donation, {
+    name: d.name,
+    receipt_no: d.receipt_no,
+    date: fmtDate(d.paid_on),
+    amount: Number(d.amount),
+    mode: d.mode ?? "",
+  });
 }
 
 type CapPlugins = {

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { logLogin } from "@/lib/login-log";
+import { loadMsgTemplates } from "@/lib/data";
 import { supabase, isConfigured } from "@/lib/supabase";
 import type { Profile } from "@/lib/types";
 import { translate, type DictKey, type Lang } from "@/lib/i18n";
@@ -70,6 +71,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         .maybeSingle();
       if (m?.photo_path) p.photo_path = m.photo_path;
     }
+    if (p) loadMsgTemplates(); // message wording set on /settings
     setProfile(p);
   }, []);
 

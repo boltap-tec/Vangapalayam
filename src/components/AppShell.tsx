@@ -19,7 +19,7 @@ import {
   BarChart3,
   Megaphone,
   History,
-  ScrollText, BookUser, MessagesSquare, CalendarDays, Flower2, Sparkles } from "lucide-react";
+  ScrollText, Settings, BookUser, MessagesSquare, CalendarDays, Flower2, Sparkles } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useApp } from "./Providers";
 import { Avatar } from "./Avatar";
@@ -119,6 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/notices", key: "notices", icon: Megaphone, show: role === "super" },
     { href: "/history", key: "history", icon: ScrollText, show: role === "super" },
     { href: "/users", key: "users", icon: ShieldCheck, show: role === "super" },
+    { href: "/settings", key: "settings", icon: Settings, show: role === "super" },
     { href: "/me", key: "myProfile", icon: UserCircle2, show: true },
   ];
   const nav = allNav.filter((n) => n.show);

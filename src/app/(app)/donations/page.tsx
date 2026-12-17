@@ -9,7 +9,7 @@ import { useApp } from "@/components/Providers";
 import { WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { donationMessage, whatsappUrl, openExternal } from "@/lib/data";
+import { donationMessage, loadMsgTemplates, whatsappUrl, openExternal } from "@/lib/data";
 import { normalizePhone } from "@/lib/auth-utils";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
 import type { Donation } from "@/lib/types";
@@ -22,8 +22,10 @@ export default function DonationsPage() {
 
   const load = () =>
     supabase().from("donations").select("*").order("paid_on", { ascending: false }).order("receipt_no", { ascending: false }).then(({ data }) => setRows((data || []) as Donation[]));
+  const [, setTpl] = useState(0);
   useEffect(() => {
     load();
+    loadMsgTemplates().then(() => setTpl(1)); // WhatsApp links use the wording from /settings
   }, []);
 
   async function remove(d: Donation) {
@@ -117,7 +119,7 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
     setBusy(false);
     if (error) return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
     toast(t("saved"));
-    if (phone) openExternal(whatsappUrl(phone, donationMessage(row)));
+    if (phone) openExternal(whatsappUrl(phone, donationMessage(row, await loadMsgTemplates())));
     setF({ receipt_no: "", name: "", phone: "", paid_on: todayISO(), amount: "", mode: "Cash", remarks: "" });
     onSaved();
     onClose();
