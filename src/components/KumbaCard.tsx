@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { Secret, SecretNote, useFinanceAccess } from "./FinanceGate";
 
 type Cfg = { enabled: boolean; date: string; time: string; target: number | null; donations: boolean; oldTax: boolean; showAmounts: boolean };
-type Fund = { new_tax: number; new_paid: number; old_tax: number; old_paid: number; families: number; families_paid: number; families_partly?: number; families_unpaid?: number; donations: number; donors: number; today: number };
+type Fund = { new_tax: number; new_paid: number; old_tax: number; old_paid: number; families: number; families_paid: number; families_partly?: number; families_unpaid?: number; donations: number; donors: number; today: number; pct?: number; hidden?: number };
 
 const DEFAULT: Cfg = { enabled: true, date: "2027-03-18", time: "06:00", target: null, donations: true, oldTax: true, showAmounts: true };
 const KEY = "kumbabishekam";
@@ -68,7 +68,10 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
 
   const collected = fund ? fund.new_paid + (cfg.oldTax ? fund.old_paid : 0) + (cfg.donations ? fund.donations : 0) : 0;
   const target = fund ? cfg.target || fund.new_tax + (cfg.oldTax ? fund.old_tax : 0) : 0;
-  const pct = target > 0 ? Math.round((100 * collected) / target) : 0;
+  // After supabase/finance-viewers.sql the database works out the % itself and sends
+  // no amounts to people who may not see them.
+  const pct = fund?.pct !== undefined ? fund.pct : target > 0 ? Math.round((100 * collected) / target) : 0;
+  const showFund = !!fund && (target > 0 || (fund.pct !== undefined && fund.families > 0));
   const dateLabel = new Date(at).toLocaleDateString(lang === "ta" ? "ta-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   async function save() {
@@ -130,7 +133,7 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
           )}
 
           {/* Fund */}
-          {fund && target > 0 && (
+          {fund && showFund && (
             <div className="mt-5">
               <div className="flex items-end justify-between gap-2">
                 <div className="text-sm font-semibold text-white/85">{L("திருப்பணி நிதி", "Temple fund")}</div>

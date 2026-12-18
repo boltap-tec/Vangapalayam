@@ -20,6 +20,7 @@ const TONE = {
 type Tone = keyof typeof TONE;
 const grad = (t: Tone) => `linear-gradient(135deg, ${TONE[t][0]}, ${TONE[t][1]})`;
 import { useApp } from "@/components/Providers";
+import { Secret, SecretNote, useFinanceAccess } from "@/components/FinanceGate";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { CountUp, ListSkeleton, PageHeader } from "@/components/ui";
@@ -46,6 +47,7 @@ const cache: { members?: MemberSummary[]; kulams?: Kulam[]; totals: Map<string, 
 
 export default function ReportsPage() {
   const { t, lang, profile } = useApp();
+  const canSee = useFinanceAccess();
   const router = useRouter();
   const [members, setMembers] = useState<MemberSummary[] | null>(cache.members ?? null);
   const [kulams, setKulams] = useState<Kulam[]>(cache.kulams ?? []);
@@ -200,9 +202,7 @@ export default function ReportsPage() {
         subtitle={`${L("வசூல், பழைய வரி, நிலுவை பகுப்பாய்வு", "Collection, old tax & pending analysis")}${
           r && loadedTot?.key !== totKey && !cache.totals.has(totKey) ? " · " + t("loading") : ""
         }`}
-        actions={
-          <ExportButtons onExport={doExport} />
-        }
+        actions={canSee ? <ExportButtons onExport={doExport} /> : undefined}
       />
 
       {/* Filters: one row */}
@@ -243,19 +243,20 @@ export default function ReportsPage() {
         <div className="space-y-6">
           {/* Headline numbers */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Tile tone="gold" anim="flip" icon={<BadgeIndianRupee size={18} />} label={L("இந்த காலத்தில் வசூல்", "Collected in period")} value={<CountUp value={r.total} />} strong />
-            <Tile tone="cyan" anim="grow" icon={<TrendingUp size={18} />} label={L("ரசீதுகள் / சராசரி", "Receipts / average")} value={<>{r.receipts} <span className="text-base text-amber-900/50">· {rupees(r.receipts ? r.total / r.receipts : 0)}</span></>} />
+            <Tile tone="gold" anim="flip" icon={<BadgeIndianRupee size={18} />} label={L("இந்த காலத்தில் வசூல்", "Collected in period")} value={<Secret allowed={canSee} dark><CountUp value={r.total} /></Secret>} strong />
+            <Tile tone="cyan" anim="grow" icon={<TrendingUp size={18} />} label={L("ரசீதுகள் / சராசரி", "Receipts / average")} value={<>{r.receipts} <span className="text-base text-amber-900/50">· <Secret allowed={canSee} dark>{rupees(r.receipts ? r.total / r.receipts : 0)}</Secret></span></>} />
             <Tile tone="sky" anim="wave" icon={<Users2 size={18} />} label={L("செலுத்திய குடும்பங்கள்", "Families who paid")} value={<>{r.payers}<span className="text-base text-amber-900/50"> / {r.ms.length}</span></>} />
-            <Tile tone="amber" anim="bloom" icon={<Hourglass size={18} />} label={L("புதிய வரி நிலுவை", "New tax pending")} value={<CountUp value={r.pendingTotal} />} />
+            <Tile tone="amber" anim="bloom" icon={<Hourglass size={18} />} label={L("புதிய வரி நிலுவை", "New tax pending")} value={<Secret allowed={canSee} dark><CountUp value={r.pendingTotal} /></Secret>} />
           </div>
+          <SecretNote allowed={canSee} dark />
 
           <div className="grid gap-6">
             {/* Old tax */}
             <Section tone="indigo" anim="rewind" icon={<History size={20} />} title={L("பழைய வரி நிலை (தனி கணக்கு)", "Old tax status (separate ledger)")}>
               <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
-                <MiniNum icon={<Wallet size={12} />} anim="hop" iconTone="text-indigo-600" label={L("மொத்த பழைய வரி", "Old tax total")} value={r.oldTotal} />
-                <MiniNum icon={<CheckCircle2 size={12} />} anim="pop" iconTone="text-emerald-600" label={L("வசூலானது", "Cleared")} value={r.oldCleared} tone="text-emerald-700" />
-                <MiniNum icon={<Hourglass size={12} />} anim="bloom" iconTone="text-red-600" label={L("இன்னும் நிலுவை", "Still due")} value={r.oldTotal - r.oldCleared} tone="text-red-600" />
+                <MiniNum icon={<Wallet size={12} />} anim="hop" iconTone="text-indigo-600" label={L("மொத்த பழைய வரி", "Old tax total")} value={r.oldTotal} show={canSee} />
+                <MiniNum icon={<CheckCircle2 size={12} />} anim="pop" iconTone="text-emerald-600" label={L("வசூலானது", "Cleared")} value={r.oldCleared} tone="text-emerald-700" show={canSee} />
+                <MiniNum icon={<Hourglass size={12} />} anim="bloom" iconTone="text-red-600" label={L("இன்னும் நிலுவை", "Still due")} value={r.oldTotal - r.oldCleared} tone="text-red-600" show={canSee} />
               </div>
               <div className="mt-3 h-3 overflow-hidden rounded-full bg-amber-100">
                 <motion.div className="h-full rounded-full" style={{ background: STATUS_COLORS.good }} initial={{ width: 0 }} animate={{ width: `${pct(r.oldCleared, r.oldTotal)}%` }} transition={{ duration: 0.9 }} />
@@ -378,14 +379,14 @@ function Tile({ icon, label, value, strong, tone, anim }: { icon: React.ReactNod
   );
 }
 
-function MiniNum({ label, value, tone = "text-maroon-900", icon, anim, iconTone }: { label: string; value: number; tone?: string; icon: React.ReactNode; anim: AnimName; iconTone: string }) {
+function MiniNum({ label, value, tone = "text-maroon-900", icon, anim, iconTone, show = true }: { label: string; value: number; tone?: string; icon: React.ReactNode; anim: AnimName; iconTone: string; show?: boolean | null }) {
   return (
     <div className="rounded-2xl bg-white px-1.5 py-2.5 ring-1 ring-amber-100 sm:p-3">
       <div className="flex items-center justify-center gap-1 text-[11px] leading-tight text-amber-900/60">
         <span className={iconTone}><AnimIcon anim={anim}>{icon}</AnimIcon></span>
         {label}
       </div>
-      <div className={`money mt-1 font-display text-[13px] font-extrabold sm:text-lg ${tone}`}>{rupees(value)}</div>
+      <div className={`money mt-1 font-display text-[13px] font-extrabold sm:text-lg ${tone}`}><Secret allowed={show} dark>{rupees(value)}</Secret></div>
     </div>
   );
 }

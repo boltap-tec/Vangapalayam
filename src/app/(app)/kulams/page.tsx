@@ -14,12 +14,15 @@ import { Bar, CountUp, ListSkeleton, PageHeader, fadeUp, stagger } from "@/compo
 import { supabase } from "@/lib/supabase";
 import { exportFile, exportName, type ExportKind, loadMembers } from "@/lib/data";
 import { pct, rupees } from "@/lib/format";
+import { Secret, SecretNote, useFinanceAccess } from "@/components/FinanceGate";
 import { scopedKulams, type KulamSummary } from "@/lib/types";
 
 export default function KulamsPage() {
   const { t, lang, profile } = useApp();
   const [rows, setRows] = useState<KulamSummary[] | null>(null);
   const scope = scopedKulams(profile);
+  const canSee = useFinanceAccess();
+  const R = (v: number, dark = true) => <Secret allowed={canSee} dark={dark}>{rupees(v)}</Secret>;
 
   useEffect(() => {
     supabase().from("kulam_summary").select("*").order("sort_order").then(({ data }) => setRows(((data || []) as KulamSummary[]).filter((k) => !scope || scope.includes(k.id))));
@@ -108,7 +111,7 @@ export default function KulamsPage() {
         actions={
           <>
             <ExportButtons label={L("பட்டியல்", "List")} choices={listChoices} onExport={(kind, c) => exportList(kind, undefined, c)} />
-            <ExportButtons label={t("kulams")} onExport={exportSummary} />
+            {canSee && <ExportButtons label={t("kulams")} onExport={exportSummary} />}
           </>
         }
       />
@@ -118,10 +121,15 @@ export default function KulamsPage() {
         <>
           <div className="temple-gradient mb-5 grid grid-cols-2 gap-3 rounded-3xl p-5 text-white shadow-xl md:grid-cols-5">
             <Tot icon={<Users size={15} />} anim="wave" colour={NAV_STYLE["/members"].c} label={t("members")} value={total.members} plain />
-            <Tot icon={<Wallet size={15} />} anim="hop" colour={NAV_STYLE["/"].c} label={t("newTax")} value={total.new_tax} />
-            <Tot icon={<CheckCircle2 size={15} />} anim="pop" colour="#6EE7B7" label={t("paid")} value={total.new_paid} />
-            <Tot icon={<Hourglass size={15} />} anim="bloom" colour="#B45309" label={t("pending")} value={total.new_pending} gold />
+            <Tot icon={<Wallet size={15} />} anim="hop" colour={NAV_STYLE["/"].c} label={t("newTax")} value={total.new_tax} hide={!canSee} />
+            <Tot icon={<CheckCircle2 size={15} />} anim="pop" colour="#6EE7B7" label={t("paid")} value={total.new_paid} hide={!canSee} />
+            <Tot icon={<Hourglass size={15} />} anim="bloom" colour="#B45309" label={t("pending")} value={total.new_pending} gold hide={!canSee} />
             <Tot icon={<TrendingUp size={15} />} anim="grow" colour={NAV_STYLE["/reports"].c} label={t("progress")} value={pct(total.new_paid, total.new_tax)} plain suffix="%" />
+            {canSee === false && (
+              <div className="col-span-2 md:col-span-5">
+                <SecretNote allowed={canSee} />
+              </div>
+            )}
           </div>
           {total.old_tax > 0 && (
             <Link href="/old-tax" className="mb-5 block rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50 transition hover:shadow-md">
@@ -132,9 +140,9 @@ export default function KulamsPage() {
                 </span>
                 {t("oldTaxBook")}
               </div>
-              <div><div className="text-[11px] text-amber-900/60">{t("oldTax")}</div><div className="font-bold text-amber-950">{rupees(total.old_tax)}</div></div>
-              <div><div className="text-[11px] text-amber-900/60">{t("paid")}</div><div className="font-bold text-emerald-700">{rupees(total.old_paid)}</div></div>
-              <div><div className="text-[11px] text-amber-900/60">{t("pending")}</div><div className="font-bold text-amber-700">{rupees(total.old_pending)}</div></div>
+              <div><div className="text-[11px] text-amber-900/60">{t("oldTax")}</div><div className="font-bold text-amber-950">{R(total.old_tax)}</div></div>
+              <div><div className="text-[11px] text-amber-900/60">{t("paid")}</div><div className="font-bold text-emerald-700">{R(total.old_paid)}</div></div>
+              <div><div className="text-[11px] text-amber-900/60">{t("pending")}</div><div className="font-bold text-amber-700">{R(total.old_pending)}</div></div>
               </motion.div>
             </Link>
           )}
@@ -165,21 +173,21 @@ export default function KulamsPage() {
                   <div className="relative mt-3 grid grid-cols-3 gap-2 text-center text-xs">
                     <div className="rounded-xl bg-orange-50 p-2 ring-1 ring-orange-100">
                       <div className="flex flex-col items-center gap-0.5 leading-tight text-amber-900/60"><span className="text-orange-600"><AnimIcon anim="hop"><Wallet size={12} /></AnimIcon></span>{t("newTax")}</div>
-                      <div className="font-bold text-maroon-900">{rupees(k.new_tax)}</div>
+                      <div className="font-bold text-maroon-900">{R(k.new_tax)}</div>
                     </div>
                     <div className="rounded-xl bg-emerald-50 p-2">
                       <div className="flex flex-col items-center gap-0.5 leading-tight text-emerald-800/70"><span className="text-emerald-600"><AnimIcon anim="pop"><CheckCircle2 size={12} /></AnimIcon></span>{t("collected")}</div>
-                      <div className="font-bold text-emerald-700">{rupees(k.new_paid)}</div>
+                      <div className="font-bold text-emerald-700">{R(k.new_paid)}</div>
                     </div>
                     <div className="rounded-xl bg-red-50 p-2">
                       <div className="flex flex-col items-center gap-0.5 leading-tight text-red-800/70"><span className="text-red-600"><AnimIcon anim="bloom"><Hourglass size={12} /></AnimIcon></span>{t("pending")}</div>
-                      <div className="font-bold text-red-600">{rupees(k.new_pending)}</div>
+                      <div className="font-bold text-red-600">{R(k.new_pending)}</div>
                     </div>
                   </div>
                   {Number(k.old_tax) > 0 && (
                     <div className="relative mt-2 flex items-center justify-between rounded-xl border border-dashed border-amber-300 bg-amber-50/70 px-3 py-2 text-xs">
-                      <span className="flex items-center gap-1 font-semibold text-amber-900"><span style={{ color: NAV_STYLE["/old-tax"].d }}><AnimIcon href="/old-tax"><History size={13} /></AnimIcon></span> {t("oldTax")} {rupees(k.old_tax)}</span>
-                      <span className="font-bold text-amber-700">{t("pending")} {rupees(k.old_pending)}</span>
+                      <span className="flex items-center gap-1 font-semibold text-amber-900"><span style={{ color: NAV_STYLE["/old-tax"].d }}><AnimIcon href="/old-tax"><History size={13} /></AnimIcon></span> {t("oldTax")} {R(k.old_tax)}</span>
+                      <span className="font-bold text-amber-700">{t("pending")} {R(k.old_pending)}</span>
                     </div>
                   )}
                   <div className="relative mt-4 flex gap-2">
@@ -199,7 +207,7 @@ export default function KulamsPage() {
   );
 }
 
-function Tot({ label, value, gold, plain, suffix, icon, anim, colour }: { label: string; value: number; gold?: boolean; plain?: boolean; suffix?: string; icon: React.ReactNode; anim: AnimName; colour: string }) {
+function Tot({ label, value, gold, plain, suffix, icon, anim, colour, hide }: { label: string; value: number; gold?: boolean; plain?: boolean; suffix?: string; icon: React.ReactNode; anim: AnimName; colour: string; hide?: boolean }) {
   return (
     <motion.div
       {...hoverParent}
@@ -214,7 +222,9 @@ function Tot({ label, value, gold, plain, suffix, icon, anim, colour }: { label:
         {label}
       </div>
       <div className="font-display text-xl font-extrabold">
-        <CountUp value={value} prefix={plain ? "" : "₹"} />
+        <Secret allowed={!hide} dark={gold}>
+          <CountUp value={value} prefix={plain ? "" : "₹"} />
+        </Secret>
         {suffix}
       </div>
     </motion.div>
