@@ -110,7 +110,7 @@ export default function KulamsPage() {
         title={t("kulams")}
         actions={
           <>
-            <ExportButtons label={L("பட்டியல்", "List")} choices={listChoices} onExport={(kind, c) => exportList(kind, undefined, c)} />
+            {canSee && <ExportButtons label={L("பட்டியல்", "List")} choices={listChoices} onExport={(kind, c) => exportList(kind, undefined, c)} />}
             {canSee && <ExportButtons label={t("kulams")} onExport={exportSummary} />}
           </>
         }
@@ -194,7 +194,7 @@ export default function KulamsPage() {
                     <Link href={`/members?kulam=${k.id}`} className="btn btn-ghost flex-1 !py-2 text-sm">
                       <span style={{ color: NAV_STYLE["/members"].d }}><AnimIcon href="/members"><Users size={15} /></AnimIcon></span> {t("members")}
                     </Link>
-                    <ExportButtons compact label={k.name} choices={listChoices} onExport={(kind, c) => exportList(kind, k, c)} />
+                    {canSee && <ExportButtons compact label={k.name} choices={listChoices} onExport={(kind, c) => exportList(kind, k, c)} />}
                   </div>
                   </motion.div>
                 </motion.div>
