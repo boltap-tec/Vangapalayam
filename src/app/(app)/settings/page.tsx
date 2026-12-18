@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { HeartHandshake, Landmark, MessageCircle, MessageSquareText, RotateCcw, Save } from "lucide-react";
+import { Check, Eye, HeartHandshake, Landmark, MessageCircle, MessageSquareText, RotateCcw, Save, Search } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { FINANCE_KEY, loadFinanceViewers, setFinanceViewersCache } from "@/components/FinanceGate";
 import { ListSkeleton, PageHeader, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import {
@@ -16,8 +17,11 @@ import {
   setMsgCache,
   taxMessage,
   type MsgTemplates,
+  fetchAll,
 } from "@/lib/data";
-import type { MemberSummary, PaymentDetail } from "@/lib/types";
+import type { MemberSummary, PaymentDetail, Role } from "@/lib/types";
+
+type Person = { user_id: string; display_name: string | null; phone: string; role: Role };
 
 /** Made-up member and receipt, only for the previews. */
 const SAMPLE_M = {
@@ -58,7 +62,9 @@ export default function SettingsPage() {
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [tpl, setTpl] = useState<MsgTemplates | null>(null);
   const [bank, setBank] = useState("");
-  const [saved, setSaved] = useState<{ tpl: MsgTemplates; bank: string } | null>(null);
+  const [saved, setSaved] = useState<{ tpl: MsgTemplates; bank: string; viewers: string[] } | null>(null);
+  const [viewers, setViewers] = useState<string[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -66,19 +72,22 @@ export default function SettingsPage() {
   }, [profile, router]);
 
   useEffect(() => {
-    Promise.all([loadMsgTemplates(true), supabase().from("settings").select("value").eq("key", "bank_details").maybeSingle()]).then(
-      ([m, { data }]) => {
+    Promise.all([loadMsgTemplates(true), supabase().from("settings").select("value").eq("key", "bank_details").maybeSingle(), loadFinanceViewers(true)]).then(
+      ([m, { data }, v]) => {
         const b = data?.value ?? "";
         setTpl(m);
         setBank(b);
-        setSaved({ tpl: m, bank: b });
+        setViewers(v);
+        setSaved({ tpl: m, bank: b, viewers: v });
       }
     );
+    fetchAll<Person>((a, b) => supabase().from("profiles").select("user_id,display_name,phone,role").order("phone").range(a, b)).then(setPeople);
   }, []);
 
   if (!tpl) return <ListSkeleton />;
   const set = (k: Field) => (v: string) => setTpl({ ...tpl, [k]: v });
-  const dirty = !!saved && (bank !== saved.bank || (Object.keys(tpl) as Field[]).some((k) => tpl[k] !== saved.tpl[k]));
+  const sameViewers = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const dirty = !!saved && (bank !== saved.bank || !sameViewers(viewers, saved.viewers) || (Object.keys(tpl) as Field[]).some((k) => tpl[k] !== saved.tpl[k]));
 
   async function save() {
     if (!tpl) return;
@@ -91,13 +100,15 @@ export default function SettingsPage() {
       .upsert([
         { key: MSG_KEY, value: JSON.stringify(changed) },
         { key: "bank_details", value: bank.trim() },
+        { key: FINANCE_KEY, value: JSON.stringify(viewers) },
       ]);
     setBusy(false);
     if (error) return toast(error.message, "error");
     setMsgCache(clean, bank.trim());
     setTpl(clean);
     setBank(bank.trim());
-    setSaved({ tpl: clean, bank: bank.trim() });
+    setFinanceViewersCache(viewers);
+    setSaved({ tpl: clean, bank: bank.trim(), viewers });
     toast(L("சேமிக்கப்பட்டது", "Saved"));
   }
 
@@ -115,6 +126,8 @@ export default function SettingsPage() {
         )}
       />
       <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-4">
+        <FinanceViewers people={people} viewers={viewers} setViewers={setViewers} L={L} />
+
         <Section
           icon={<HeartHandshake size={20} />}
           color="#DB2777"
@@ -259,5 +272,87 @@ function TplBox({
         )}
       </div>
     </div>
+  );
+}
+
+const ROLE_LABEL: Record<Role, [string, string]> = {
+  super: ["தலைமை நிர்வாகி", "Super admin"],
+  admin: ["நிர்வாகி", "Admin"],
+  collector: ["வசூலிப்பவர்", "Collector"],
+  viewer: ["பார்வையாளர்", "Viewer"],
+  member: ["உறுப்பினர்", "Member"],
+};
+
+/** Pick who may see village-wide money totals; everyone else sees them blurred. */
+function FinanceViewers({
+  people,
+  viewers,
+  setViewers,
+  L,
+}: {
+  people: Person[];
+  viewers: string[];
+  setViewers: (v: string[]) => void;
+  L: (ta: string, en: string) => string;
+}) {
+  const [q, setQ] = useState("");
+  const query = q.trim().toLowerCase();
+  // Staff and already-chosen people are listed; members appear when searched for.
+  const list = people
+    .filter((p) => p.role !== "super")
+    .filter((p) => (query ? `${p.display_name || ""} ${p.phone}`.toLowerCase().includes(query) : p.role !== "member" || viewers.includes(p.user_id)))
+    .sort((a, b) => Number(viewers.includes(b.user_id)) - Number(viewers.includes(a.user_id)))
+    .slice(0, 60);
+  const toggle = (id: string) => setViewers(viewers.includes(id) ? viewers.filter((x) => x !== id) : [...viewers, id]);
+
+  return (
+    <motion.section variants={fadeUp} className="card overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-amber-100 p-4" style={{ background: "#7C3AED12" }}>
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow" style={{ background: "#7C3AED" }}>
+          <Eye size={20} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-lg font-bold text-maroon-900">{L("மொத்த தொகையைப் பார்க்க அனுமதி", "Who can see money totals")}</h2>
+          <div className="text-xs font-semibold text-violet-700">
+            {viewers.length} {L("பேர் தேர்வு", "chosen")}
+          </div>
+        </div>
+      </div>
+      <div className="space-y-3 p-4">
+        <p className="text-sm text-amber-900/70">
+          {L(
+            "மொத்த வரி, வசூல், நன்கொடை, திருப்பணி நிதி தொகைகள் — தேர்வு செய்தவர்களுக்கும் தலைமை நிர்வாகிக்கும் மட்டும் தெரியும். மற்றவர்களுக்கு மங்கலாக (🔒) தெரியும்; சதவீதமும் குடும்ப எண்ணிக்கையும் எல்லோருக்கும் தெரியும்.",
+            "Total tax, collected, donation and temple-fund amounts are shown only to the people chosen here and the super admin. Others see them blurred (🔒); the % and family counts stay visible to all."
+          )}
+        </p>
+        <label className="relative block">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-900/40" />
+          <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("பெயர் அல்லது போன் எண் தேடு (உறுப்பினர்களும்)", "Search name or phone (members too)")} />
+        </label>
+        <ul className="max-h-96 space-y-1.5 overflow-y-auto">
+          {list.map((p) => {
+            const on = viewers.includes(p.user_id);
+            return (
+              <li key={p.user_id}>
+                <button
+                  type="button"
+                  onClick={() => toggle(p.user_id)}
+                  className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left ring-1 transition ${on ? "bg-violet-50 ring-violet-300" : "bg-white ring-amber-100 hover:bg-amber-50"}`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${on ? "border-violet-600 bg-violet-600 text-white" : "border-amber-300"}`}>{on && <Check size={15} />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-maroon-900">{p.display_name || p.phone}</span>
+                    <span className="block truncate text-xs text-amber-900/55">
+                      {p.phone} · {ROLE_LABEL[p.role] ? L(...ROLE_LABEL[p.role]) : p.role}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {!list.length && <li className="p-3 text-center text-sm text-amber-900/50">{L("யாரும் இல்லை", "No one found")}</li>}
+        </ul>
+      </div>
+    </motion.section>
   );
 }

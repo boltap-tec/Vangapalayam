@@ -9,6 +9,7 @@ import { useApp } from "@/components/Providers";
 import { AvatarCall } from "@/components/CallButton";
 import { MyTax } from "@/components/MyTax";
 import { KumbaCard } from "@/components/KumbaCard";
+import { Secret, SecretNote, useFinanceAccess } from "@/components/FinanceGate";
 import { TodayPanchang } from "@/components/Panchang";
 import { Bar, CountUp, PageHeader, ProgressRing, Skeleton, fadeUp, stagger } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
@@ -34,6 +35,7 @@ export default function HomePage() {
 
 function Dashboard() {
   const { t, profile } = useApp();
+  const canSee = useFinanceAccess();
   const [kulams, setKulams] = useState<KulamSummary[] | null>(null);
   const [recent, setRecent] = useState<(PaymentDetail & { member_photo?: string | null })[]>([]);
   const [modes, setModes] = useState<Record<string, number>>({});
@@ -121,14 +123,17 @@ function Dashboard() {
         <div className="relative flex flex-col items-center gap-6 sm:flex-row">
           <ProgressRing value={p} size={140} label={t("collected")} />
           <div className="grid w-full flex-1 grid-cols-2 gap-2.5 self-stretch sm:gap-3">
-            <HeroStat label={"🪔 " + t("newTax")} value={totals.tax} />
-            <HeroStat label={t("paid")} value={totals.paid} />
-            <HeroStat label={t("pending")} value={totals.pending} gold />
+            <HeroStat label={"🪔 " + t("newTax")} value={totals.tax} show={canSee} />
+            <HeroStat label={t("paid")} value={totals.paid} show={canSee} />
+            <HeroStat label={t("pending")} value={totals.pending} gold show={canSee} />
             <div className="rounded-2xl bg-white/10 p-3">
               <div className="text-xs text-white/70">{t("members")}</div>
               <div className="font-display text-2xl font-extrabold">{totals.members}</div>
             </div>
           </div>
+        </div>
+        <div className="relative">
+          <SecretNote allowed={canSee} />
         </div>
       </motion.div>
 
@@ -151,9 +156,9 @@ function Dashboard() {
               </div>
             </div>
             <div className="grid flex-1 grid-cols-3 gap-1.5 text-center sm:gap-2">
-              <OldStat label={t("oldTax")} value={totals.old} />
-              <OldStat label={t("paid")} value={totals.oldPaid} />
-              <OldStat label={t("pending")} value={totals.oldPending} strong />
+              <OldStat label={t("oldTax")} value={totals.old} show={canSee} />
+              <OldStat label={t("paid")} value={totals.oldPaid} show={canSee} />
+              <OldStat label={t("pending")} value={totals.oldPending} strong show={canSee} />
             </div>
             <AnimIcon anim="swipe"><ArrowRight className="hidden text-amber-700 sm:block" /></AnimIcon>
           </motion.div>
@@ -162,11 +167,11 @@ function Dashboard() {
 
       {/* Quick stats */}
       <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <MiniStat anim="spin" icon={<Sun size={18} />} label={t("today")} value={today} tone="from-gold-300 to-saffron-400" />
-        <MiniStat anim="shake" icon={<CalendarDays size={18} />} label={t("thisWeek")} value={week} tone="from-saffron-300 to-saffron-500" />
-        <MiniStat anim="flip" icon={<Banknote size={18} />} label="Cash" value={modes.Cash || 0} tone="from-emerald-300 to-emerald-500" />
-        <MiniStat anim="slide" icon={<CreditCard size={18} />} label="Account" value={modes.Account || 0} tone="from-sky-300 to-sky-500" />
-        <MiniStat anim="pop" icon={<QrCode size={18} />} label="UPI" value={modes.UPI || 0} tone="from-violet-300 to-violet-500" />
+        <MiniStat anim="spin" icon={<Sun size={18} />} label={t("today")} value={today} show={canSee} tone="from-gold-300 to-saffron-400" />
+        <MiniStat anim="shake" icon={<CalendarDays size={18} />} label={t("thisWeek")} value={week} show={canSee} tone="from-saffron-300 to-saffron-500" />
+        <MiniStat anim="flip" icon={<Banknote size={18} />} label="Cash" value={modes.Cash || 0} show={canSee} tone="from-emerald-300 to-emerald-500" />
+        <MiniStat anim="slide" icon={<CreditCard size={18} />} label="Account" value={modes.Account || 0} show={canSee} tone="from-sky-300 to-sky-500" />
+        <MiniStat anim="pop" icon={<QrCode size={18} />} label="UPI" value={modes.UPI || 0} show={canSee} tone="from-violet-300 to-violet-500" />
       </motion.div>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -236,29 +241,33 @@ function Dashboard() {
   );
 }
 
-function OldStat({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+function OldStat({ label, value, strong, show }: { label: string; value: number; strong?: boolean; show: boolean | null }) {
   return (
     <div className={`rounded-2xl px-1.5 py-2.5 sm:p-2.5 ${strong ? "bg-amber-300/70" : "bg-white/70"}`}>
       <div className="text-[11px] leading-tight text-amber-900/70">{label}</div>
       <div className="money font-display text-[13px] font-extrabold text-amber-950 sm:text-lg">
-        <CountUp value={value} />
+        <Secret allowed={show} dark>
+          <CountUp value={value} />
+        </Secret>
       </div>
     </div>
   );
 }
 
-function HeroStat({ label, value, gold }: { label: string; value: number; gold?: boolean }) {
+function HeroStat({ label, value, gold, show }: { label: string; value: number; gold?: boolean; show: boolean | null }) {
   return (
     <div className={`rounded-2xl p-3 ${gold ? "bg-gold-400 text-maroon-900" : "bg-white/10"}`}>
       <div className={`text-xs ${gold ? "text-maroon-800" : "text-white/70"}`}>{label}</div>
       <div className="money font-display text-base font-extrabold sm:text-xl md:text-2xl">
-        <CountUp value={value} />
+        <Secret allowed={show} dark={gold}>
+          <CountUp value={value} />
+        </Secret>
       </div>
     </div>
   );
 }
 
-function MiniStat({ icon, label, value, tone, anim }: { icon: React.ReactNode; label: string; value: number; tone: string; anim: AnimName }) {
+function MiniStat({ icon, label, value, tone, anim, show }: { icon: React.ReactNode; label: string; value: number; tone: string; anim: AnimName; show: boolean | null }) {
   // fadeUp handles the entrance; the inner wrapper owns hover so the two don't fight.
   return (
     <motion.div variants={fadeUp} className="card p-0">
@@ -268,7 +277,9 @@ function MiniStat({ icon, label, value, tone, anim }: { icon: React.ReactNode; l
         </div>
         <div className="text-xs text-amber-900/60">{label}</div>
         <div className="money font-display text-base font-extrabold text-maroon-900 sm:text-lg">
-          <CountUp value={value} />
+          <Secret allowed={show} dark>
+            <CountUp value={value} />
+          </Secret>
         </div>
       </motion.div>
     </motion.div>

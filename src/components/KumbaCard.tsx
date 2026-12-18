@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { useApp } from "./Providers";
 import { CountUp, Modal } from "./ui";
 import { supabase } from "@/lib/supabase";
-import { isStaff } from "@/lib/types";
+import { Secret, SecretNote, useFinanceAccess } from "./FinanceGate";
 
 type Cfg = { enabled: boolean; date: string; time: string; target: number | null; donations: boolean; oldTax: boolean; showAmounts: boolean };
 type Fund = { new_tax: number; new_paid: number; old_tax: number; old_paid: number; families: number; families_paid: number; families_partly?: number; families_unpaid?: number; donations: number; donors: number; today: number };
@@ -26,6 +26,7 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
   const reduce = useReducedMotion();
   const role = profile?.role;
   const isSuper = role === "super";
+  const canSee = useFinanceAccess();
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [fund, setFund] = useState<Fund | null>(null);
   const [noFund, setNoFund] = useState(false);
@@ -68,7 +69,6 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
   const collected = fund ? fund.new_paid + (cfg.oldTax ? fund.old_paid : 0) + (cfg.donations ? fund.donations : 0) : 0;
   const target = fund ? cfg.target || fund.new_tax + (cfg.oldTax ? fund.old_tax : 0) : 0;
   const pct = target > 0 ? Math.round((100 * collected) / target) : 0;
-  const amounts = cfg.showAmounts || isStaff(role);
   const dateLabel = new Date(at).toLocaleDateString(lang === "ta" ? "ta-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   async function save() {
@@ -144,24 +144,25 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
                   transition={{ duration: reduce ? 0 : 1.4, ease: "easeOut" }}
                 />
               </div>
-              {amounts && (
-                <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <div className="money text-lg font-extrabold">
+              <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <div className="money text-lg font-extrabold">
+                  <Secret allowed={canSee}>
                     <CountUp value={collected} />
-                    <span className="ml-1 text-sm font-semibold text-white/70">
-                      / ₹{target.toLocaleString("en-IN")} {L("இலக்கு", "target")}
-                    </span>
-                  </div>
-                  {fund.today > 0 && <div className="text-xs font-bold text-gold-300">+₹{fund.today.toLocaleString("en-IN")} {L("இன்று", "today")}</div>}
+                  </Secret>
+                  <span className="ml-1 text-sm font-semibold text-white/70">
+                    / <Secret allowed={canSee}>₹{target.toLocaleString("en-IN")}</Secret> {L("இலக்கு", "target")}
+                  </span>
                 </div>
-              )}
+                {canSee && fund.today > 0 && <div className="text-xs font-bold text-gold-300">+₹{fund.today.toLocaleString("en-IN")} {L("இன்று", "today")}</div>}
+              </div>
               <Families fund={fund} L={L} />
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
                 {fund.families_partly === undefined && <Stat label={L("வரி செலுத்திய குடும்பங்கள்", "Families paid")} value={`${fund.families_paid} / ${fund.families}`} />}
-                {amounts && <Stat label={L("புதிய வரி", "New tax")} value={`₹${fund.new_paid.toLocaleString("en-IN")}`} />}
-                {amounts && cfg.oldTax && <Stat label={L("பழைய வரி", "Old tax")} value={`₹${fund.old_paid.toLocaleString("en-IN")}`} />}
-                {amounts && cfg.donations && <Stat label={`${L("நன்கொடை", "Donations")} · ${fund.donors}`} value={`₹${fund.donations.toLocaleString("en-IN")}`} />}
+                <Stat label={L("புதிய வரி", "New tax")} value={<Secret allowed={canSee}>₹{fund.new_paid.toLocaleString("en-IN")}</Secret>} />
+                {cfg.oldTax && <Stat label={L("பழைய வரி", "Old tax")} value={<Secret allowed={canSee}>₹{fund.old_paid.toLocaleString("en-IN")}</Secret>} />}
+                {cfg.donations && <Stat label={`${L("நன்கொடை", "Donations")}${canSee ? ` · ${fund.donors}` : ""}`} value={<Secret allowed={canSee}>₹{fund.donations.toLocaleString("en-IN")}</Secret>} />}
               </div>
+              <SecretNote allowed={canSee} />
             </div>
           )}
           {noFund && isSuper && (
@@ -200,7 +201,9 @@ export function KumbaCard({ className = "mb-6" }: { className?: string }) {
             </label>
             <Toggle on={editing.oldTax} set={(v) => setEditing({ ...editing, oldTax: v })} label={L("பழைய வரி வசூலையும் சேர்", "Include old tax collected")} />
             <Toggle on={editing.donations} set={(v) => setEditing({ ...editing, donations: v })} label={L("நன்கொடைகளையும் சேர்", "Include donations")} />
-            <Toggle on={editing.showAmounts} set={(v) => setEditing({ ...editing, showAmounts: v })} label={L("உறுப்பினர்களுக்கு தொகையைக் காட்டு (இல்லையெனில் % மட்டும்)", "Show amounts to members (otherwise only %)")} />
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900/80">
+              {L("தொகையை யார் பார்க்கலாம் என்பதை அமைப்புகள் பக்கத்தில் தேர்வு செய்யவும்; மற்றவர்களுக்கு மங்கலாகத் தெரியும்.", "Choose who can see the amounts on the Settings page; others see them blurred.")}
+            </p>
             <Toggle on={editing.enabled} set={(v) => setEditing({ ...editing, enabled: v })} label={L("முகப்பில் அட்டையைக் காட்டு", "Show the card on the home page")} />
             <div className="flex gap-2 pt-1">
               <button className="btn btn-ghost flex-1" onClick={() => setEditing(null)}>
@@ -250,7 +253,7 @@ function Families({ fund, L }: { fund: Fund; L: (ta: string, en: string) => stri
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
       <div className="text-white/70">{label}</div>
