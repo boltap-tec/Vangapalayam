@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { History, IndianRupee, Pencil, Search } from "lucide-react";
 import { useApp } from "@/components/Providers";
+import { useFinanceAccess } from "@/components/FinanceGate";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Avatar } from "@/components/Avatar";
 import { AvatarCall, CallButton, WithCall } from "@/components/CallButton";
@@ -20,6 +21,7 @@ import { makeMatcher } from "@/lib/search";
 /** Old tax register: its own member ledger and its own receipt book, never mixed with new tax. */
 export default function OldTaxPage() {
   const { t, profile } = useApp();
+  const canSee = useFinanceAccess();
   const router = useRouter();
   const [members, setMembers] = useState<MemberSummary[] | null>(null);
   const [receipts, setReceipts] = useState<PaymentDetail[] | null>(null);
@@ -114,7 +116,7 @@ export default function OldTaxPage() {
                 <IndianRupee size={16} /> {t("oldBook")}
               </Link>
             )}
-            <ExportButtons onExport={doExport} />
+            {canSee && <ExportButtons onExport={doExport} />}
           </>
         }
       />

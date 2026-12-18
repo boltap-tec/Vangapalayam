@@ -7,6 +7,7 @@ import { Pencil, Search, Banknote, CreditCard, QrCode, Sigma } from "lucide-reac
 import { AnimIcon, hoverParent, type AnimName } from "@/components/AnimIcon";
 import { MODE, ModePill, modeOf } from "@/components/PayMode";
 import { useApp } from "@/components/Providers";
+import { useFinanceAccess } from "@/components/FinanceGate";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CallButton, WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, PageHeader } from "@/components/ui";
@@ -43,6 +44,7 @@ export default function ReceiptsPage() {
 
 function Receipts() {
   const { t, profile } = useApp();
+  const canSee = useFinanceAccess();
   const [from, setFrom] = useState(daysAgo(30));
   const [to, setTo] = useState(todayISO());
   const [kulamId, setKulamId] = useState<number | "">("");
@@ -143,9 +145,7 @@ function Receipts() {
       <PageHeader
         title={book === "old" ? t("oldReceipts") : t("newReceipts")}
         subtitle={rows ? `${list.length}${refreshing ? " · " + t("loading") : ""}` : t("loading")}
-        actions={
-          <ExportButtons onExport={doExport} />
-        }
+        actions={canSee ? <ExportButtons onExport={doExport} /> : undefined}
       />
 
       <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/70 p-1.5 ring-1 ring-amber-200 sm:max-w-md">

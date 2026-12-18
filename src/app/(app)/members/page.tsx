@@ -10,6 +10,7 @@ import { AnimIcon, NAV_STYLE, hoverParent } from "@/components/AnimIcon";
 /** Accent colour for a member card, by new-tax payment status. */
 const STATUS_COLOUR = { paid: "#059669", partly: "#D97706", unpaid: "#DC2626" } as const;
 import { useApp } from "@/components/Providers";
+import { useFinanceAccess } from "@/components/FinanceGate";
 import { ExportButtons } from "@/components/ExportButtons";
 import { AvatarCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented } from "@/components/ui";
@@ -43,6 +44,7 @@ const STATUSES: Status[] = ["all", "partly", "unpaid", "paid", "old"];
 
 function Members() {
   const { t, profile } = useApp();
+  const canSee = useFinanceAccess();
   const sp = useSearchParams();
   const staff = isStaff(profile?.role);
   const cacheKey = `${profile?.user_id}:${profile?.role}:${(profile?.kulam_ids || []).join(",")}`;
@@ -182,7 +184,7 @@ function Members() {
         subtitle={members ? `${list.length} / ${members.length}` : t("loading")}
         actions={
           <>
-            <ExportButtons onExport={doExport} />
+            {canSee && <ExportButtons onExport={doExport} />}
             {(profile?.role === "super" || profile?.role === "admin") && (
               <motion.button {...hoverParent} onClick={() => setAdding(true)} className="btn btn-primary !py-2 text-sm">
                 <AnimIcon href="/members"><UserPlus size={16} /></AnimIcon> {t("addMember")}
