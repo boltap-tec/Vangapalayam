@@ -314,6 +314,30 @@ export async function saveBlob(filename: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/**
+ * Send files to WhatsApp etc.: the app's share sheet on Android, the browser's own
+ * share sheet where it can send files, otherwise they are downloaded.
+ */
+export async function shareFiles(files: File[]) {
+  const c = cap();
+  if (c?.Plugins?.Filesystem && c.Plugins.Share) {
+    const uris: string[] = [];
+    for (const f of files) {
+      const data = await new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result).split(",")[1]);
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(f);
+      });
+      uris.push((await c.Plugins.Filesystem.writeFile({ path: f.name, data, directory: "CACHE" })).uri);
+    }
+    await c.Plugins.Share.share({ files: uris, dialogTitle: files[0].name });
+    return;
+  }
+  if (navigator.canShare?.({ files })) return navigator.share({ files });
+  for (const f of files) await saveBlob(f.name, f);
+}
+
 /** Super admin: download the full backup (every table) as Excel. */
 export async function downloadBackup() {
   const { data: s } = await supabase().auth.getSession();

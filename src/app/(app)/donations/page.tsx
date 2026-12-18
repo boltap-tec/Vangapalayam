@@ -2,29 +2,38 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Banknote, CreditCard, HeartHandshake, MessageCircle, Plus, QrCode, Trash2 } from "lucide-react";
+import { Banknote, Camera, CreditCard, HeartHandshake, Images, MessageCircle, Plus, QrCode, Trash2 } from "lucide-react";
 import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
 import { MODE, ModePill, modeOf } from "@/components/PayMode";
 import { useApp } from "@/components/Providers";
 import { WithCall } from "@/components/CallButton";
 import { Empty, ListSkeleton, Modal, PageHeader, Segmented, fadeUp, stagger } from "@/components/ui";
-import { supabase } from "@/lib/supabase";
+import { DonorPhotoModal, PhotoButtons, useFileUrl } from "@/components/DonorPhoto";
+import { DonorPosterModal } from "@/components/DonorPosterModal";
+import { photoUrl, supabase } from "@/lib/supabase";
+import { donorPhotoPath, loadDonorPhotos, saveDonorPhoto, type DonorPhotos } from "@/lib/donorPhotos";
 import { donationMessage, loadMsgTemplates, whatsappUrl, openExternal } from "@/lib/data";
 import { normalizePhone } from "@/lib/auth-utils";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
 import type { Donation } from "@/lib/types";
 
 export default function DonationsPage() {
-  const { t, profile, toast } = useApp();
+  const { t, lang, profile, toast } = useApp();
   const [rows, setRows] = useState<Donation[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [photos, setPhotos] = useState<DonorPhotos>({});
+  const [photoFor, setPhotoFor] = useState<Donation | null>(null);
+  const [posterIds, setPosterIds] = useState<string[] | null>(null);
   const canAdd = profile?.role === "super" || profile?.role === "admin";
 
   const load = () =>
     supabase().from("donations").select("*").order("paid_on", { ascending: false }).order("receipt_no", { ascending: false }).then(({ data }) => setRows((data || []) as Donation[]));
+  // Photos are an extra: the list still works if they can't be loaded
+  const loadPhotos = () => loadDonorPhotos().then(setPhotos).catch(() => {});
   const [, setTpl] = useState(0);
   useEffect(() => {
     load();
+    loadPhotos();
     loadMsgTemplates().then(() => setTpl(1)); // WhatsApp links use the wording from /settings
   }, []);
 
@@ -46,9 +55,16 @@ export default function DonationsPage() {
         subtitle={rows ? `${rows.length} · ${rupees(total)}` : t("loading")}
         actions={
           canAdd && (
-            <motion.button {...hoverParent} onClick={() => setOpen(true)} className="btn btn-primary !py-2 text-sm">
-              <AnimIcon anim="spin"><Plus size={16} /></AnimIcon> {t("addDonation")}
-            </motion.button>
+            <div className="flex flex-wrap gap-2">
+              {!!rows?.length && (
+                <motion.button {...hoverParent} onClick={() => setPosterIds(rows.map((d) => d.id))} className="btn btn-ghost !py-2 text-sm">
+                  <AnimIcon anim="beat"><Images size={16} /></AnimIcon> {lang === "ta" ? "போஸ்டர்" : "Poster"}
+                </motion.button>
+              )}
+              <motion.button {...hoverParent} onClick={() => setOpen(true)} className="btn btn-primary !py-2 text-sm">
+                <AnimIcon anim="spin"><Plus size={16} /></AnimIcon> {t("addDonation")}
+              </motion.button>
+            </div>
           )
         }
       />
@@ -70,9 +86,7 @@ export default function DonationsPage() {
               <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${modeOf(d.mode).c}, ${modeOf(d.mode).c}55)` }} />
               <motion.div {...hoverParent} className="flex items-center gap-2.5 p-3 pl-4 sm:gap-3 sm:p-4 sm:pl-5" style={{ perspective: 200 }}>
               <WithCall phone={d.phone} name={d.name} size={48}>
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${heart.c}, ${heart.d})` }}>
-                  <AnimIcon href="/donations"><HeartHandshake size={22} /></AnimIcon>
-                </div>
+                <DonorIcon donor={d} version={photos[d.id]} onClick={canAdd ? () => setPhotoFor(d) : undefined} label={lang === "ta" ? "படம்" : "Photo"} />
               </WithCall>
               <div className="min-w-0 flex-1 pl-1">
                 <div className="truncate font-bold text-maroon-900">{d.name}</div>
@@ -95,15 +109,50 @@ export default function DonationsPage() {
         </motion.div>
         </>
       )}
-      <AddDonation open={open} onClose={() => setOpen(false)} onSaved={load} />
+      <AddDonation open={open} onClose={() => setOpen(false)} onSaved={() => { load(); loadPhotos(); }} />
+      <DonorPhotoModal
+        donor={photoFor}
+        version={photoFor ? photos[photoFor.id] : undefined}
+        onClose={() => setPhotoFor(null)}
+        onChanged={loadPhotos}
+        onPoster={(d) => {
+          setPhotoFor(null);
+          setPosterIds([d.id]);
+        }}
+      />
+      {posterIds && rows && <DonorPosterModal rows={rows} photos={photos} initial={posterIds} onClose={() => setPosterIds(null)} />}
     </>
   );
 }
 
+/** Donor's photo (or the heart). Collectors tap it to add a photo; the small camera shows that. */
+function DonorIcon({ donor, version, onClick, label }: { donor: Donation; version?: string; onClick?: () => void; label: string }) {
+  const heart = NAV_STYLE["/donations"];
+  const face = (
+    <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl text-white shadow" style={{ background: `linear-gradient(135deg, ${heart.c}, ${heart.d})` }}>
+      {version ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photoUrl(donorPhotoPath(donor.id), version)!} alt="" loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <AnimIcon href="/donations"><HeartHandshake size={22} /></AnimIcon>
+      )}
+    </span>
+  );
+  if (!onClick) return face;
+  return (
+    <button type="button" onClick={onClick} aria-label={`${label}: ${donor.name}`} className="relative block">
+      {face}
+      <span className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-maroon-800 shadow"><Camera size={12} /></span>
+    </button>
+  );
+}
+
 function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
-  const { t, toast, profile } = useApp();
+  const { t, lang, toast, profile } = useApp();
   const [f, setF] = useState({ receipt_no: "", name: "", phone: "", paid_on: todayISO(), amount: "", mode: "Cash" as Donation["mode"], remarks: "" });
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const preview = useFileUrl(photo);
 
   useEffect(() => {
     if (open) supabase().rpc("next_donation_no").then(({ data }) => typeof data === "number" && setF((x) => ({ ...x, receipt_no: String(data) })));
@@ -115,10 +164,18 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
     if (f.phone && !phone) return toast("Mobile number?", "error");
     setBusy(true);
     const row = { receipt_no: Number(f.receipt_no), name: f.name.trim(), phone, paid_on: f.paid_on, amount: Number(f.amount), mode: f.mode, remarks: f.remarks || null, collected_by: profile?.user_id };
-    const { error } = await supabase().from("donations").insert(row);
+    const { data: saved, error } = await supabase().from("donations").insert(row).select("id").single();
+    if (error) {
+      setBusy(false);
+      return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
+    }
+    // The donation is already saved; a failed photo can be added again from the list
+    let photoOk = true;
+    if (photo) await saveDonorPhoto(saved.id, photo).catch(() => (photoOk = false));
     setBusy(false);
-    if (error) return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
-    toast(t("saved"));
+    if (photoOk) toast(t("saved"));
+    else toast(lang === "ta" ? "நன்கொடை சேமிக்கப்பட்டது; படம் சேமிக்கப்படவில்லை" : "Donation saved, but the photo was not", "error");
+    setPhoto(null);
     if (phone) openExternal(whatsappUrl(phone, donationMessage(row, await loadMsgTemplates())));
     setF({ receipt_no: "", name: "", phone: "", paid_on: todayISO(), amount: "", mode: "Cash", remarks: "" });
     onSaved();
@@ -154,6 +211,19 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
         <div>
           <label className="label">{t("remarks")}</label>
           <input className="input" value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} />
+        </div>
+        <div>
+          <label className="label">{lang === "ta" ? "படம் (விருப்பம்)" : "Photo (optional)"}</label>
+          <div className="flex items-center gap-3">
+            {preview && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover object-[50%_30%] shadow" />
+            )}
+            <div className="min-w-0 flex-1"><PhotoButtons disabled={busy} onPick={setPhoto} /></div>
+            {preview && (
+              <button type="button" onClick={() => setPhoto(null)} className="shrink-0 rounded-full p-2 text-red-600 hover:bg-red-50" aria-label={lang === "ta" ? "படத்தை நீக்கு" : "Remove photo"}><Trash2 size={16} /></button>
+            )}
+          </div>
         </div>
         <button className="btn btn-primary w-full" disabled={busy}>{t("save")}</button>
       </form>
