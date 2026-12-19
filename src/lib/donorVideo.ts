@@ -149,7 +149,8 @@ function artwork(): Promise<Art> {
   return art;
 }
 
-type Scene = { seconds: number; draw: (c: Ctx, t: number) => void };
+/** cover = the moment shown as the video's thumbnail. */
+type Scene = { seconds: number; cover: number; draw: (c: Ctx, t: number) => void };
 
 /** What both videos share: temple backdrop, lamps, title, falling petals and blessing. */
 function buildStage(f: Fonts, { rest, pieces, flames, bottom }: Art, heading: string, subheading: string, speed = 1) {
@@ -279,7 +280,6 @@ function buildStage(f: Fonts, { rest, pieces, flames, bottom }: Art, heading: st
       });
       c.globalCompositeOperation = "source-over";
     },
-    /** The title is there from the first frame: WhatsApp uses that frame as the cover. */
     heading(c: Ctx, t: number) {
       drawPetals(c, t, 0, 12);
       put(c, shiny(title, t < 5 ? (t - 0.3) / 1.2 : ((t - 7.2) % 6) / 1.2), W / 2, 622, 0.94 + 0.06 * ease(t, 0, 1));
@@ -430,7 +430,7 @@ async function oneDonorScene(d: Donation, o: PosterOptions): Promise<Scene> {
     stage.shower(c, t, 5.9, 9.4, 300, 1300, { ...PHOTO, r: PHOTO.r });
     stage.front(c, t, 8.2);
   };
-  return { seconds: SECONDS, draw };
+  return { seconds: SECONDS, cover: 12, draw };
 }
 
 /** Several donors: their cards come in one after another, a screenful at a time. */
@@ -489,7 +489,7 @@ async function groupScene(donors: Donation[], o: PosterOptions): Promise<Scene> 
     stage.put(c, thanks, W / 2, 1566, 1, 0, ease(t, 3.4, 4.4));
     stage.front(c, t, 4);
   };
-  return { seconds, draw };
+  return { seconds, cover: first + each - 0.45, draw }; // the first screen of donors, all in place
 }
 
 /** The song for the video (used with permission), cut to its length with soft ends. Null if it can't be loaded. */
@@ -519,7 +519,7 @@ async function song(seconds: number): Promise<AudioBuffer | null> {
 export async function makeDonorVideo(donors: Donation[], o: PosterOptions, onProgress: (p: number) => void, signal: AbortSignal): Promise<Blob> {
   const mb = await import("mediabunny");
   if (!(await mb.canEncodeVideo("avc", { width: OUT_W, height: OUT_H, bitrate: BITRATE }))) throw new VideoUnsupported();
-  const { seconds, draw } = donors.length === 1 ? await oneDonorScene(donors[0], o) : await groupScene(donors, o);
+  const { seconds, cover, draw } = donors.length === 1 ? await oneDonorScene(donors[0], o) : await groupScene(donors, o);
   signal.throwIfAborted();
 
   const canvas = document.createElement("canvas");
@@ -547,8 +547,10 @@ export async function makeDonorVideo(donors: Donation[], o: PosterOptions, onPro
     const frames = Math.round(FPS * seconds);
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted();
-      draw(ctx, i / FPS);
-      await video.add(i / FPS, 1 / FPS);
+      // WhatsApp takes the first frame as the thumbnail: that one frame is the finished
+      // picture (too short to notice), and the story starts from the next
+      draw(ctx, i === 0 ? cover : (i - 1) / FPS);
+      await video.add(i / FPS, 1 / FPS, i < 2 ? { keyFrame: true } : undefined);
       if (i % 6 === 0) {
         onProgress(i / frames);
         await new Promise((r) => setTimeout(r)); // let the screen update
