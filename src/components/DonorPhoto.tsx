@@ -1,23 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, ImageIcon, Send, Trash2 } from "lucide-react";
+import { Camera, Crop, ImageIcon, Send, Trash2 } from "lucide-react";
 import { useApp } from "./Providers";
 import { Modal } from "./ui";
+import { PhotoAdjust } from "./PhotoAdjust";
 import { photoUrl } from "@/lib/supabase";
 import { donorPhotoPath, removeDonorPhoto, saveDonorPhoto } from "@/lib/donorPhotos";
 import type { Donation } from "@/lib/types";
 
-/** "Take photo" and "From gallery" buttons; hands back the chosen picture. */
+/** "Take photo" and "From gallery" buttons; the picture is adjusted first, then handed back. */
 export function PhotoButtons({ onPick, disabled }: { onPick: (f: File) => void; disabled?: boolean }) {
   const { lang } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
+  const [chosen, setChosen] = useState<File | null>(null);
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = ""; // the same picture can be chosen again
-    if (f) onPick(f);
+    if (f) setChosen(f);
   };
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -29,6 +31,16 @@ export function PhotoButtons({ onPick, disabled }: { onPick: (f: File) => void; 
       </button>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
       <input ref={gallery} type="file" accept="image/*" hidden onChange={pick} />
+      {chosen && (
+        <PhotoAdjust
+          file={chosen}
+          onCancel={() => setChosen(null)}
+          onDone={(f) => {
+            setChosen(null);
+            onPick(f);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -40,7 +52,7 @@ export function useFileUrl(file: File | null) {
   return url;
 }
 
-/** Add, change or remove one donor's photo, and go on to their thank-you poster. */
+/** Add, change, adjust or remove one donor's photo, and go on to their thank-you poster. */
 export function DonorPhotoModal({
   donor,
   version,
@@ -57,6 +69,7 @@ export function DonorPhotoModal({
   const { lang, t, toast } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<File | null>(null); // the stored photo, opened again to adjust
 
   async function run(job: () => Promise<void>) {
     setBusy(true);
@@ -66,6 +79,19 @@ export function DonorPhotoModal({
       toast(t("saved"));
     } catch (e) {
       toast((e as Error).message || L("படத்தைச் சேமிக்க முடியவில்லை", "Could not save the photo"), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function adjust(id: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(photoUrl(donorPhotoPath(id), version)!, { cache: "reload" });
+      if (!res.ok) throw new Error();
+      setSaved(new File([await res.blob()], "photo.jpg", { type: "image/jpeg" }));
+    } catch {
+      toast(L("படத்தைத் திறக்க முடியவில்லை", "Could not open the photo"), "error");
     } finally {
       setBusy(false);
     }
@@ -91,13 +117,28 @@ export function DonorPhotoModal({
             <Send size={18} /> {L("நன்றி படம் அனுப்பு", "Send thank-you image")}
           </button>
           {version && (
-            <button
-              disabled={busy}
-              onClick={() => confirm(L("படத்தை நீக்கவா?", "Remove this photo?")) && run(() => removeDonorPhoto(donor.id))}
-              className="mx-auto flex items-center gap-1.5 p-2 text-sm font-semibold text-red-600"
-            >
-              <Trash2 size={15} /> {L("படத்தை நீக்கு", "Remove photo")}
-            </button>
+            <div className="flex justify-center gap-4">
+              <button disabled={busy} onClick={() => adjust(donor.id)} className="flex items-center gap-1.5 p-2 text-sm font-semibold text-maroon-800">
+                <Crop size={15} /> {L("சரிசெய்", "Adjust")}
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => confirm(L("படத்தை நீக்கவா?", "Remove this photo?")) && run(() => removeDonorPhoto(donor.id))}
+                className="flex items-center gap-1.5 p-2 text-sm font-semibold text-red-600"
+              >
+                <Trash2 size={15} /> {L("நீக்கு", "Remove")}
+              </button>
+            </div>
+          )}
+          {saved && (
+            <PhotoAdjust
+              file={saved}
+              onCancel={() => setSaved(null)}
+              onDone={(f) => {
+                setSaved(null);
+                run(() => saveDonorPhoto(donor.id, f));
+              }}
+            />
           )}
         </div>
       )}

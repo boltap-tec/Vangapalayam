@@ -285,12 +285,12 @@ function DonationForm({ donation, photo: current, open, onClose, onSaved }: { do
         </div>
         <div>
           <label className="label">{lang === "ta" ? "படம் (விருப்பம்)" : "Photo (optional)"}</label>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
             {preview && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover object-[50%_30%] shadow" />
             )}
-            <div className="min-w-0 flex-1"><PhotoButtons disabled={busy} onPick={setPhoto} /></div>
+            <div className={`min-w-0 flex-1 ${preview ? "order-last basis-full sm:order-none sm:basis-0" : ""}`}><PhotoButtons disabled={busy} onPick={setPhoto} /></div>
             {picked && (
               <button type="button" onClick={() => setPhoto(null)} className="shrink-0 rounded-full p-2 text-red-600 hover:bg-red-50" aria-label={lang === "ta" ? "படத்தை நீக்கு" : "Remove photo"}><Trash2 size={16} /></button>
             )}

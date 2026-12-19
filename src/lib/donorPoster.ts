@@ -2,7 +2,7 @@
 // correctly) and returns JPEGs ready for WhatsApp. One donor = a big card;
 // several = a two-column list, split into more pictures when it gets long.
 import { photoUrl } from "./supabase";
-import { rupees } from "./format";
+import { rupees, splitDonorName } from "./format";
 import { donorPhotoPath, type DonorPhotos } from "./donorPhotos";
 import type { Donation } from "./types";
 
@@ -15,15 +15,6 @@ const TITLE = "#ffd766";
 
 export type PosterOptions = { photos: DonorPhotos; showPhotos: boolean; showAmounts: boolean };
 type Ctx = CanvasRenderingContext2D;
-
-/** "name .place" / "name  place" in the book → name on one line, the rest below it. */
-export function splitDonorName(raw: string): [string, string] {
-  const s = raw.trim();
-  const m = /\s+\.\s*|\.\s+|\s{2,}/.exec(s);
-  // Short first part = an initial such as "K. Subramani", not a name
-  if (m && m.index >= 4) return [s.slice(0, m.index).trim(), s.slice(m.index + m[0].length).replace(/\s+/g, " ").trim()];
-  return [s.replace(/\s+/g, " "), ""];
-}
 
 const images = new Map<string, Promise<HTMLImageElement>>();
 export function loadImage(src: string): Promise<HTMLImageElement> {

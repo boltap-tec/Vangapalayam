@@ -2,9 +2,9 @@
 // phone itself (WebCodecs), using the same artwork as the poster. Nothing is
 // uploaded. Phones that can't make H.264 video get VideoUnsupported.
 import { photoUrl } from "./supabase";
-import { rupees } from "./format";
+import { rupees, splitDonorName } from "./format";
 import { donorPhotoPath } from "./donorPhotos";
-import { circlePhoto, donorCard, fit, lamp, loadFonts, loadImage, sortDonors, splitDonorName, twoLines, type Fonts, type PosterOptions } from "./donorPoster";
+import { circlePhoto, donorCard, fit, lamp, loadFonts, loadImage, sortDonors, twoLines, type Fonts, type PosterOptions } from "./donorPoster";
 import type { Donation } from "./types";
 
 const W = 1080; // drawing units, same as the poster
@@ -120,9 +120,10 @@ function bolt(c: Ctx, x0: number, y0: number, x1: number, y1: number, seed: numb
 
 const FLAMES = [[160, 284], [205, 276], [250, 284], [829, 284], [875, 276], [920, 284]]; // lamp flames in donor-poster-top.svg
 const PHOTO = { x: W / 2, y: 1022, r: 190, ring: 226 };
+const SMALL = 0.72; // size of the photo while it is being blessed
 const PLATE = { x: 90, y: 1306, w: W - 180, h: 262 };
 
-const HAND = { x: 75, y: 1190 }; // where flowers leave the temple door, either side of the centre, while it stands in front
+const HAND = { x: 40, y: 500 }; // where flowers leave the temple door, either side of the centre
 const DOOR = { w: 124, h: 190, y: 417 }; // temple doorway in the finished tower (y = its middle)
 // Where each piece of the tower lands (y) and half its width, bottom piece first
 const LANDING = [[512, 150], [490, 128], [431, 108], [380, 90], [334, 74], [292, 60], [255, 54]];
@@ -186,13 +187,7 @@ function buildStage(f: Fonts, { rest, pieces, flames, bottom, goddess }: Art, he
   const tower = pieces.map((img) => layer(W, 760, (c) => c.drawImage(img, 0, 0, W, 760)));
   const built = layer(W, 760, (c) => pieces.forEach((img) => c.drawImage(img, 0, 0, W, 760)));
   const fire = layer(W, 760, (c) => c.drawImage(flames, 0, 0, W, 760));
-  // The finished tower on its own, sharp enough to come forward
-  const mandir = layer(680, 700, (c) => {
-    c.scale(2, 2);
-    c.translate(-370, -180);
-    pieces.forEach((img) => c.drawImage(img, 0, 0, W, 760));
-  });
-  // Its doorway (three times the size in the tower): first golden light, then Amman inside
+  // The temple doorway (three times the size in the tower): first golden light, then Amman inside
   const DW = DOOR.w * 3;
   const DH = DOOR.h * 3;
   const doorway = (inside: (c: Ctx) => void) =>
@@ -239,7 +234,6 @@ function buildStage(f: Fonts, { rest, pieces, flames, bottom, goddess }: Art, he
       c.fill();
     }
   });
-  const door = { y: DOOR.y, s: 1 }; // where the doorway is now
   const story = layer(W, 190, (c) => {
     text(c, "உங்கள் நன்கொடையால்", W / 2, 66, `700 46px ${f.display}`, "#fff3d0");
     text(c, "உயர்ந்து நிற்கும் நம் கோவில்", W / 2, 142, `800 56px ${f.display}`, TITLE);
@@ -397,53 +391,54 @@ function buildStage(f: Fonts, { rest, pieces, flames, bottom, goddess }: Art, he
       c.restore();
     },
     /**
-     * The finished temple comes forward and its door opens ("down"), Amman goes in and takes
-     * her seat ("enter"), and the temple returns to the top with her inside ("up").
+     * The finished temple stays where it was built. Amman appears in the centre ("from"), then
+     * goes up into its door ("enter") and stays there, shining brightest until "until".
      */
-    temple(c: Ctx, t: number, down: number, enter: number, up: number) {
+    temple(c: Ctx, t: number, from: number, enter: number, until: number) {
       if (t * speed < LIT) return;
-      const near = glide(t, down, 0.75) * (1 - glide(t, up, 0.9));
-      const s = 1 + 0.75 * near;
-      const y = 355 + 669 * near;
-      door.s = s;
-      door.y = y + (DOOR.y - 355) * s;
-      const inside = glide(t, enter, 0.7);
-      const burst = clamp((t - enter - 0.5) / 0.4) * (1 - clamp((t - up) / 0.9));
+      const inside = glide(t, enter, 0.9);
+      const burst = clamp((t - enter - 0.7) / 0.4) * (1 - clamp((t - until) / 0.9));
 
       c.globalCompositeOperation = "lighter";
-      put(c, rays, W / 2, door.y, 0.55 * s, t * 0.25, burst * 0.95 + inside * 0.35);
-      glow(c, W / 2, door.y, 300 * s, "255,205,95", 0.25 * near + 0.3 * burst);
+      put(c, rays, W / 2, DOOR.y, 0.55 + 0.2 * burst, t * 0.25, burst * 0.95 + inside * 0.35);
+      glow(c, W / 2, DOOR.y, 300, "255,205,95", 0.3 * burst);
       c.globalCompositeOperation = "source-over";
-      put(c, mandir, W / 2, y, s / 2);
+      c.drawImage(built, 0, 0, W, 760);
 
-      const open = glide(t, down + 0.45, 0.5);
+      // The door opens with golden light as she sets out
+      const open = glide(t, enter - 0.35, 0.5);
       if (open) {
         c.save();
-        c.translate(W / 2, door.y);
+        c.translate(W / 2, DOOR.y);
         c.scale(open, 1);
-        put(c, openDoor, 0, 0, s / 3);
+        put(c, openDoor, 0, 0, 1 / 3);
         c.restore();
         c.globalCompositeOperation = "lighter";
-        glow(c, W / 2, door.y, 190 * s * open, "255,225,130", 0.5 * (1 - inside));
+        glow(c, W / 2, DOOR.y, 190 * open, "255,225,130", 0.5 * (1 - inside));
         c.globalCompositeOperation = "source-over";
       }
-      // She appears in light before the door, then goes in
-      const come = clamp(pop(t, down + 0.6, down + 1.2));
-      if (t > down + 0.6) {
-        const size = (s / 3) * (0.3 + 0.7 * come) * (1 + 0.42 * (1 - inside));
-        put(c, amman, W / 2, door.y + 50 * (1 - inside), size, 0, clamp((t - down - 0.6) / 0.3));
+      if (t > from) {
+        const come = clamp(pop(t, from, from + 0.7));
+        const y = 1060 + (DOOR.y - 1060) * inside;
+        const size = (0.3 + 0.7 * come) * (1.1 + (1 / 3 - 1.1) * inside);
+        const seen = clamp((t - from) / 0.3);
+        c.globalCompositeOperation = "lighter";
+        put(c, rays, W / 2, y, size, t * 0.2, 0.6 * seen * (1 - inside));
+        glow(c, W / 2, y, 560 * size, "255,205,95", 0.45 * seen * (1 - inside));
+        c.globalCompositeOperation = "source-over";
+        put(c, amman, W / 2, y, size, 0, seen);
       }
       // The sanctum shines around her, not over her face
       c.globalCompositeOperation = "lighter";
-      glow(c, W / 2, door.y + (DOOR.h / 2) * s, 95 * s, "255,225,130", inside * (0.26 + 0.08 * Math.sin(t * 3)));
+      glow(c, W / 2, DOOR.y + DOOR.h / 2, 95, "255,225,130", clamp(inside * 3 - 2) * (0.26 + 0.08 * Math.sin(t * 3)));
       c.globalCompositeOperation = "source-over";
     },
     /** The blessing: light and lightning from the temple door to the donor at (x, y). One slow swell, no flicker of the whole screen. */
     strike(c: Ctx, t: number, from: number, to: number, x: number, y: number, r: number) {
       const on = glide(t, from, 0.35) * (1 - glide(t, to, 0.6));
       if (on <= 0) return;
-      const y0 = door.y + (DOOR.h / 2) * door.s + 4;
-      const half = (DOOR.w / 2) * door.s;
+      const y0 = DOOR.y + DOOR.h / 2 + 4;
+      const half = DOOR.w / 2;
       c.globalCompositeOperation = "lighter";
       c.fillStyle = `rgba(255,214,120,${0.06 * on})`;
       c.fillRect(0, 0, W, H);
@@ -464,7 +459,7 @@ function buildStage(f: Fonts, { rest, pieces, flames, bottom, goddess }: Art, he
         const a = -Math.PI * (-0.06 + (n / 5) * 1.12);
         bolt(c, x + Math.cos(a) * half * 1.05, y0 - 14, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.floor(beat) * 7 + n, on * Math.sin((beat % 1) * Math.PI));
       }
-      glow(c, W / 2, y0, 70 * door.s, "255,235,170", 0.3 * on);
+      glow(c, W / 2, y0, 70, "255,235,170", 0.3 * on);
       c.globalCompositeOperation = "source-over";
     },
     /** One flower on its way from the temple to its place: k goes 0 to 1, with a golden glow around it. */
@@ -476,16 +471,16 @@ function buildStage(f: Fonts, { rest, pieces, flames, bottom, goddess }: Art, he
       }
       put(c, flowers[i % flowers.length], x, y, scale, spin, alpha);
     },
-    /** Petals pouring out of the temple door to either side. */
+    /** Petals pouring from the temple to either side, seen once they are below the title. */
     pour(c: Ctx, t: number, from: number, to: number, face?: { x: number; y: number; r: number }) {
       for (let i = 0; i < 70; i++) {
         const age = t - from - rnd(i, 21) * (to - from);
         if (age <= 0 || age > 1.7) continue;
         const side = i % 2 ? 1 : -1;
         const x = W / 2 + side * (HAND.x + (50 + rnd(i, 22) * 270) * age);
-        const y = HAND.y - 150 * age + 265 * age * age;
+        const y = HAND.y + 60 * age + 265 * age * age;
         const near = face ? clamp((Math.hypot(x - face.x, y - face.y) - face.r) / 40) : 1;
-        put(c, petals[i % petals.length], x, y, 0.45 + rnd(i, 23) * 0.4, age * 4 + i, near * clamp(age * 5) * clamp((1.7 - age) / 0.4));
+        put(c, petals[i % petals.length], x, y, 0.45 + rnd(i, 23) * 0.4, age * 4 + i, near * clamp((y - 735) / 40) * clamp((1.7 - age) / 0.4));
       }
     },
     /** Flowers poured from above, as at a kumbabishekam. They fade out before crossing a face at (x, y). */
@@ -579,27 +574,26 @@ async function oneDonorScene(d: Donation, o: PosterOptions): Promise<Scene> {
 
   const draw = (c: Ctx, t: number) => {
     stage.behind(c, t);
-    // The photo first appears before the temple door, is blessed there, then rises to its own place
+    // The photo is blessed from the temple door, then grows to its full size
     const x = clamp((t - 6.75) / 0.9);
     const risen = x * x * (3 - 2 * x);
-    const show = pop(t, 4.5, 5.2) * (0.48 + 0.52 * risen);
-    const seen = clamp((t - 4.5) / 0.35);
-    const py = 1486 + (PHOTO.y - 1486) * risen;
+    const show = pop(t, 4.85, 5.5) * (SMALL + (1 - SMALL) * risen);
+    const seen = clamp((t - 4.85) / 0.3);
     c.globalCompositeOperation = "lighter";
-    put(c, rays, PHOTO.x, py, 0.6 + 0.4 * risen, t * 0.18, risen * (0.75 + 0.2 * Math.sin(t * 2)));
+    put(c, rays, PHOTO.x, PHOTO.y, 0.6 + 0.4 * risen, t * 0.18, risen * (0.75 + 0.2 * Math.sin(t * 2)));
     c.globalCompositeOperation = "source-over";
     stage.grace(c, t, 7.5);
     stage.heading(c, t);
     stage.story(c, t, 2.5);
-    stage.temple(c, t, 2.9, 4.1, 6.75);
-    stage.strike(c, t, 4.95, 6.5, PHOTO.x, py, 122);
-    stage.strike(c, t, 7.7, 8.5, PHOTO.x, PHOTO.y, PHOTO.ring + 20); // once more from its place at the top
+    stage.temple(c, t, 2.95, 4.05, 6.75);
+    stage.strike(c, t, 5, 6.5, PHOTO.x, PHOTO.y, (PHOTO.ring + 20) * SMALL);
+    stage.strike(c, t, 7.7, 8.5, PHOTO.x, PHOTO.y, PHOTO.ring + 20); // once more at full size
 
-    if (t >= 6.75) put(c, garland, PHOTO.x, py, show, t * 0.1, seen);
-    put(c, shiny(face, t < 7.6 ? (t - 6.5) / 0.9 : (t - 8.3) / 1.2), PHOTO.x, py, show, 0, seen);
+    if (t >= 6.75) put(c, garland, PHOTO.x, PHOTO.y, show, t * 0.1, seen);
+    put(c, shiny(face, t < 7.6 ? (t - 6.5) / 0.9 : (t - 8.3) / 1.2), PHOTO.x, PHOTO.y, show, 0, seen);
 
     // She blesses with flowers: they come out of the door one by one and become the garland
-    stage.pour(c, t, 4.9, 6.4, { x: PHOTO.x, y: py, r: 125 });
+    stage.pour(c, t, 4.9, 6.4, { ...PHOTO, r: (PHOTO.ring + 34) * SMALL });
     for (let i = 0; i < 24 && t < 6.75; i++) {
       const go = clamp((t - 4.95 - (i % 12) * 0.09 - (i >= 12 ? 0.045 : 0)) / 0.65);
       if (!go) continue;
@@ -607,19 +601,19 @@ async function oneDonorScene(d: Donation, o: PosterOptions): Promise<Scene> {
       const side = i >= 12 ? -1 : 1;
       const slot = i >= 12 ? 23 - (i - 12) : i;
       const a = ((slot + 0.5) / 24) * Math.PI * 2 - Math.PI / 2;
-      const ring = PHOTO.ring * 0.48;
+      const ring = PHOTO.ring * SMALL;
       const k = go * go * (3 - 2 * go);
       const u = 1 - k;
       const x1 = PHOTO.x + Math.cos(a) * ring;
-      const y1 = py + Math.sin(a) * ring;
+      const y1 = PHOTO.y + Math.sin(a) * ring;
       // a curve that swings out to the side on the way down
       const fx = u * u * (W / 2 + side * HAND.x) + 2 * u * k * (W / 2 + side * 320) + k * k * x1;
-      const fy = u * u * HAND.y + 2 * u * k * 1270 + k * k * y1;
-      stage.flower(c, slot % 2, go, fx, fy, 0.48 + 0.3 * Math.sin(k * Math.PI), u * 5, clamp(go * 6));
+      const fy = u * u * HAND.y + 2 * u * k * 720 + k * k * y1;
+      stage.flower(c, slot % 2, go, fx, fy, 0.4 + (SMALL - 0.4) * k + 0.25 * Math.sin(k * Math.PI), u * 5, clamp(go * 6));
     }
     c.globalCompositeOperation = "lighter";
     const touched = clamp((t - 6.5) / 0.25) * (1 - clamp((t - 6.8) / 0.8));
-    if (touched) glow(c, PHOTO.x, py, 260, "255,220,130", touched * 0.22);
+    if (touched) glow(c, PHOTO.x, PHOTO.y, 260, "255,220,130", touched * 0.22);
     c.globalCompositeOperation = "source-over";
 
     const rise = ease(t, 8, 8.9);
@@ -660,17 +654,17 @@ async function groupScene(donors: Donation[], o: PosterOptions): Promise<Scene> 
   const per = oneCol ? cards.length : Math.ceil(cards.length / count / 2) * 2;
   const pages: HTMLCanvasElement[][] = [];
   for (let i = 0; i < cards.length; i += per) pages.push(cards.slice(i, i + per));
-  const first = 5.4; // after the temple is built and Amman has taken her seat in it
+  const first = 4.9; // after the temple is built and Amman has taken her seat in it
   const seconds = Math.max(SECONDS, first + pages.length * PAGE_SECONDS);
   const each = (seconds - first) / pages.length;
 
   const draw = (c: Ctx, t: number) => {
     stage.behind(c, t);
-    stage.grace(c, t, 5.1);
+    stage.grace(c, t, 4.6);
     stage.heading(c, t);
     stage.story(c, t, 2);
-    stage.temple(c, t, 2.4, 3.5, 4.75);
-    stage.pour(c, t, 4, 4.8);
+    stage.temple(c, t, 2.45, 3.4, 5.2);
+    stage.pour(c, t, 3.9, 4.7);
     stage.shower(c, t, 5, 7.6, 500, 1700);
     pages.forEach((page, n) => {
       const local = t - first - n * each;
@@ -699,12 +693,12 @@ async function groupScene(donors: Donation[], o: PosterOptions): Promise<Scene> 
       });
     });
     for (let i = 0; i < seconds * 2; i++) {
-      const life = (t - 5.4 - rnd(i, 7) * (seconds - 6.4)) / 0.9;
+      const life = (t - 4.9 - rnd(i, 7) * (seconds - 5.9)) / 0.9;
       if (life <= 0 || life >= 1) continue;
       const a = Math.PI + rnd(i, 8) * Math.PI; // around the temple tower
       star(c, W / 2 + Math.cos(a) * 250, 400 + Math.sin(a) * 210, 12 + 18 * Math.sin(life * Math.PI), Math.sin(life * Math.PI));
     }
-    stage.put(c, thanks, W / 2, 1566, 1, 0, ease(t, 5.4, 6.4));
+    stage.put(c, thanks, W / 2, 1566, 1, 0, ease(t, 4.9, 5.9));
     stage.front(c, t, 3.2);
   };
   return { seconds, cover: first + each - 0.45, draw }; // the first screen of donors, all in place

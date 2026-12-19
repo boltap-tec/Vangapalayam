@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Share2 } from "lucide-react";
 import { useApp } from "./Providers";
-import { shareFiles } from "@/lib/data";
+import { ShareTo } from "./ShareTo";
 import { todayISO } from "@/lib/format";
 import type { PosterOptions } from "@/lib/donorPoster";
 import type { Donation } from "@/lib/types";
 
 /** Makes the animated greeting for the chosen donor(s), plays it, then shares it. Mount with a new key to make it again. */
 export function DonorVideo({ donors, photos, showPhotos, showAmounts }: { donors: Donation[] } & PosterOptions) {
-  const { lang, toast } = useApp();
+  const { lang } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [progress, setProgress] = useState(0);
   const [video, setVideo] = useState<{ blob: Blob; url: string } | null>(null);
   const [failed, setFailed] = useState<"unsupported" | "error" | null>(null);
-  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -40,19 +38,7 @@ export function DonorVideo({ donors, photos, showPhotos, showAmounts }: { donors
     };
   }, [donors, photos, showPhotos, showAmounts]);
 
-  async function send() {
-    if (!video) return;
-    setSending(true);
-    try {
-      await shareFiles([new File([video.blob], `nankodai-${donors.length === 1 ? `${donors[0].receipt_no}-` : ""}${todayISO()}.mp4`, { type: "video/mp4" })]);
-    } catch (e) {
-      // Closing the share sheet without choosing an app is not an error
-      const m = (e as Error).message || "";
-      if ((e as Error).name !== "AbortError" && !/cancel/i.test(m)) toast(m, "error");
-    } finally {
-      setSending(false);
-    }
-  }
+  const files = () => [new File([video!.blob], `nankodai-${donors.length === 1 ? `${donors[0].receipt_no}-` : ""}${todayISO()}.mp4`, { type: "video/mp4" })];
 
   if (failed)
     return (
@@ -78,9 +64,7 @@ export function DonorVideo({ donors, photos, showPhotos, showAmounts }: { donors
           <div className="text-xs text-amber-900/60">{L("முடியும் வரை இந்தத் திரையிலேயே இருக்கவும்", "Please stay on this screen until it finishes")}</div>
         </div>
       )}
-      <button disabled={!video || sending} onClick={send} className="btn btn-primary w-full">
-        <Share2 size={18} /> {L("வீடியோவைப் பகிர்", "Share video")}
-      </button>
+      <ShareTo donors={donors} kind="video" files={files} disabled={!video} showAmounts={showAmounts} />
     </div>
   );
 }

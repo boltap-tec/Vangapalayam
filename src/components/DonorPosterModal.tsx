@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Share2 } from "lucide-react";
 import { useApp } from "./Providers";
 import { PdfIcon } from "./ExportButtons";
 import { Modal, Segmented } from "./ui";
 import { DonorVideo } from "./DonorVideo";
+import { ShareTo } from "./ShareTo";
 import { shareFiles } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import type { DonorPhotos } from "@/lib/donorPhotos";
@@ -64,17 +64,13 @@ export function DonorPosterModal({ rows, photos, initial, onClose }: { rows: Don
     f();
   };
 
-  async function send(kind: "jpg" | "pdf") {
+  const base = `nankodai-${todayISO()}`;
+  const images = () => pages.map((p, i) => new File([p.blob], `${base}${pages.length > 1 ? `-${i + 1}` : ""}.jpg`, { type: "image/jpeg" }));
+  async function sendPdf() {
     setSending(true);
     try {
-      const base = `nankodai-${todayISO()}`;
-      const blobs = pages.map((p) => p.blob);
-      let files: File[];
-      if (kind === "pdf") {
-        const { postersPdf } = await import("@/lib/donorPoster");
-        files = [new File([await postersPdf(blobs)], `${base}.pdf`, { type: "application/pdf" })];
-      } else files = blobs.map((b, i) => new File([b], `${base}${blobs.length > 1 ? `-${i + 1}` : ""}.jpg`, { type: "image/jpeg" }));
-      await shareFiles(files);
+      const { postersPdf } = await import("@/lib/donorPoster");
+      await shareFiles([new File([await postersPdf(pages.map((p) => p.blob))], `${base}.pdf`, { type: "application/pdf" })]);
     } catch (e) {
       // Closing the share sheet without choosing an app is not an error
       const m = (e as Error).message || "";
@@ -108,15 +104,11 @@ export function DonorPosterModal({ rows, photos, initial, onClose }: { rows: Don
           )}
         </div>
 
-        <div className="grid grid-cols-[1fr_auto] gap-3">
-          <button disabled={!ready} onClick={() => send("jpg")} className="btn btn-primary">
-            <Share2 size={18} /> {L("படத்தைப் பகிர்", "Share image")}
-            {pages.length > 1 ? ` (${pages.length})` : ""}
-          </button>
-          <button disabled={!ready} onClick={() => send("pdf")} className="btn btn-ghost" aria-label="PDF">
+        <ShareTo key={chosen.map((d) => d.id).join()} donors={chosen} kind="image" files={images} disabled={!ready} showAmounts={showAmounts}>
+          <button disabled={!ready} onClick={sendPdf} className="btn btn-ghost" aria-label="PDF">
             <PdfIcon size={18} /> PDF
           </button>
-        </div>
+        </ShareTo>
           </>
         )}
 

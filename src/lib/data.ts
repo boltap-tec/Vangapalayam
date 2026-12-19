@@ -314,6 +314,9 @@ export async function saveBlob(filename: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** True when a share list will open; false when shareFiles can only download. */
+export const canShareFiles = (files: File[]) => !!(cap()?.Plugins?.Filesystem && cap()?.Plugins?.Share) || !!navigator.canShare?.({ files });
+
 /**
  * Send files to WhatsApp etc.: the app's share sheet on Android, the browser's own
  * share sheet where it can send files, otherwise they are downloaded.

@@ -36,3 +36,12 @@ export function initials(name?: string | null) {
 
 /** yyyy-mm-dd for file names */
 export const todayStamp = () => todayISO();
+
+/** "name .place" / "name  place" in the book → name on one line, the rest below it. */
+export function splitDonorName(raw: string): [string, string] {
+  const s = raw.trim();
+  const m = /\s+\.\s*|\.\s+|\s{2,}/.exec(s);
+  // Short first part = an initial such as "K. Subramani", not a name
+  if (m && m.index >= 4) return [s.slice(0, m.index).trim(), s.slice(m.index + m[0].length).replace(/\s+/g, " ").trim()];
+  return [s.replace(/\s+/g, " "), ""];
+}
