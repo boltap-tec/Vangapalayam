@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Share2 } from "lucide-react";
 import { useApp } from "./Providers";
 import { PdfIcon } from "./ExportButtons";
-import { Modal } from "./ui";
+import { Modal, Segmented } from "./ui";
+import { DonorVideo } from "./DonorVideo";
 import { shareFiles } from "@/lib/data";
 import { rupees, todayISO } from "@/lib/format";
 import type { DonorPhotos } from "@/lib/donorPhotos";
@@ -20,6 +21,7 @@ export function DonorPosterModal({ rows, photos, initial, onClose }: { rows: Don
   const [pages, setPages] = useState<{ blob: Blob; url: string }[]>([]);
   const [working, setWorking] = useState(true);
   const [sending, setSending] = useState(false);
+  const [view, setView] = useState<"image" | "video">("image");
 
   const chosen = useMemo(() => rows.filter((d) => picked.has(d.id)), [rows, picked]);
   const withPhoto = chosen.filter((d) => photos[d.id]).length;
@@ -86,6 +88,13 @@ export function DonorPosterModal({ rows, photos, initial, onClose }: { rows: Don
   return (
     <Modal open onClose={onClose} title={L("நன்கொடையாளர் போஸ்டர்", "Donor poster")}>
       <div className="space-y-4">
+        {chosen.length === 1 && (
+          <Segmented value={view} onChange={setView} options={[{ value: "image", label: L("🖼️ படம்", "🖼️ Image") }, { value: "video", label: L("🎬 வீடியோ", "🎬 Video") }]} />
+        )}
+        {view === "video" && chosen.length === 1 ? (
+          <DonorVideo key={`${chosen[0].id}-${photos[chosen[0].id]}-${showPhotos}-${showAmounts}`} donor={chosen[0]} photos={photos} showPhotos={showPhotos} showAmounts={showAmounts} />
+        ) : (
+          <>
         <div className={`flex snap-x gap-3 overflow-x-auto transition-opacity ${working ? "opacity-50" : ""}`} aria-busy={working}>
           {chosen.length === 0 ? (
             <div className="w-full rounded-2xl bg-amber-50 p-8 text-center text-sm text-amber-900/60">{L("கீழே பெயர்களைத் தேர்வு செய்யவும்", "Choose names below")}</div>
@@ -108,6 +117,8 @@ export function DonorPosterModal({ rows, photos, initial, onClose }: { rows: Don
             <PdfIcon size={18} /> PDF
           </button>
         </div>
+          </>
+        )}
 
         <div className="space-y-1 rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-maroon-900">
           <Check on={showPhotos} set={(v) => change(() => setShowPhotos(v))} label={`${L("படங்களுடன்", "With photos")} (${withPhoto}/${chosen.length})`} />

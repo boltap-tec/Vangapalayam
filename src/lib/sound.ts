@@ -41,7 +41,7 @@ const PARTIALS: [ratio: number, gain: number, decay: number][] = [
   [3.76, 0.1, 0.35],
 ];
 
-function strike(ac: AudioContext, at: number, freq: number, volume: number) {
+export function strike(ac: BaseAudioContext, at: number, freq: number, volume: number) {
   const out = ac.createGain();
   out.gain.value = volume;
   out.connect(ac.destination);

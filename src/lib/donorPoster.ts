@@ -26,7 +26,7 @@ export function splitDonorName(raw: string): [string, string] {
 }
 
 const images = new Map<string, Promise<HTMLImageElement>>();
-function loadImage(src: string): Promise<HTMLImageElement> {
+export function loadImage(src: string): Promise<HTMLImageElement> {
   let p = images.get(src);
   if (!p) {
     p = new Promise<HTMLImageElement>((res, rej) => {
@@ -43,7 +43,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 type Fonts = { body: string; display: string };
-async function loadFonts(text: string): Promise<Fonts> {
+export async function loadFonts(text: string): Promise<Fonts> {
   const css = getComputedStyle(document.documentElement);
   const body = `${css.getPropertyValue("--font-tamil").trim() || '"Noto Sans Tamil"'}, sans-serif`;
   const display = `${css.getPropertyValue("--font-display-face").trim() || '"Catamaran"'}, ${body}`;
@@ -52,7 +52,7 @@ async function loadFonts(text: string): Promise<Fonts> {
 }
 
 /** Set the largest font (down to min) at which the text fits. Returns the size. */
-function fit(ctx: Ctx, text: string, font: (px: number) => string, max: number, min: number, width: number) {
+export function fit(ctx: Ctx, text: string, font: (px: number) => string, max: number, min: number, width: number) {
   let px = max;
   for (; px > min; px--) {
     ctx.font = font(px);
@@ -63,7 +63,7 @@ function fit(ctx: Ctx, text: string, font: (px: number) => string, max: number, 
 }
 
 /** Split into at most two lines at a word break; the last line is cut with … if still too long. */
-function twoLines(ctx: Ctx, text: string, width: number): string[] {
+export function twoLines(ctx: Ctx, text: string, width: number): string[] {
   const words = text.split(" ");
   let first = words[0];
   let i = 1;
@@ -77,7 +77,7 @@ function twoLines(ctx: Ctx, text: string, width: number): string[] {
   });
 }
 
-function circlePhoto(ctx: Ctx, img: HTMLImageElement, cx: number, cy: number, r: number, ring: number) {
+export function circlePhoto(ctx: Ctx, img: HTMLImageElement, cx: number, cy: number, r: number, ring: number) {
   ctx.fillStyle = "#cf9822";
   ctx.beginPath();
   ctx.arc(cx, cy, r + ring, 0, Math.PI * 2);
@@ -92,7 +92,7 @@ function circlePhoto(ctx: Ctx, img: HTMLImageElement, cx: number, cy: number, r:
 }
 
 /** Little oil lamp, shown when a donor has no photo. x,y = centre. */
-function lamp(ctx: Ctx, x: number, y: number, size: number) {
+export function lamp(ctx: Ctx, x: number, y: number, size: number) {
   ctx.save();
   ctx.translate(x - size / 2, y - size / 2);
   ctx.scale(size / 40, size / 40);

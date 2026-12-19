@@ -15,6 +15,7 @@ import { donorPhotoPath, loadDonorPhotos, saveDonorPhoto, type DonorPhotos } fro
 import { donationMessage, loadMsgTemplates, whatsappUrl, openExternal } from "@/lib/data";
 import { normalizePhone } from "@/lib/auth-utils";
 import { fmtDate, rupees, todayISO } from "@/lib/format";
+import { makeMatcher } from "@/lib/search";
 import type { Donation } from "@/lib/types";
 
 export default function DonationsPage() {
@@ -48,11 +49,14 @@ export default function DonationsPage() {
   }
 
   const shown = useMemo(() => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    // Names match by sound too, so "lakshmi" finds லட்சுமி
+    const whole = makeMatcher(q);
+    const words = q.trim().split(/\s+/).filter(Boolean).map((w) => ({ w, match: makeMatcher(w) }));
     return (rows || []).filter((d) => {
-      const text = `${d.receipt_no} ${d.name} ${d.phone || ""} ${Number(d.amount)} ${d.remarks || ""}`.toLowerCase();
+      const texts = [d.name, String(d.receipt_no), d.phone, String(Number(d.amount)), d.remarks];
+      if (whole(...texts)) return true;
       // "#12" = that receipt number only
-      return words.every((w) => (/^#\d+$/.test(w) ? String(d.receipt_no) === w.slice(1) : text.includes(w)));
+      return words.every(({ w, match }) => (/^#\d+$/.test(w) ? String(d.receipt_no) === w.slice(1) : match(...texts)));
     });
   }, [rows, q]);
 
