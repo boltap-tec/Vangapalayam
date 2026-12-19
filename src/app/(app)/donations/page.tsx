@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Banknote, Camera, CreditCard, HeartHandshake, Images, MessageCircle, Plus, QrCode, Trash2 } from "lucide-react";
+import { Banknote, Camera, CreditCard, HeartHandshake, Images, MessageCircle, Pencil, Plus, QrCode, Search, Send, Trash2, X } from "lucide-react";
 import { AnimIcon, NAV_STYLE, hoverParent, type AnimName } from "@/components/AnimIcon";
 import { MODE, ModePill, modeOf } from "@/components/PayMode";
 import { useApp } from "@/components/Providers";
@@ -24,7 +24,10 @@ export default function DonationsPage() {
   const [photos, setPhotos] = useState<DonorPhotos>({});
   const [photoFor, setPhotoFor] = useState<Donation | null>(null);
   const [posterIds, setPosterIds] = useState<string[] | null>(null);
+  const [editing, setEditing] = useState<Donation | null>(null);
+  const [q, setQ] = useState("");
   const canAdd = profile?.role === "super" || profile?.role === "admin";
+  const canEdit = profile?.role === "super"; // the database allows only super to change a donation
 
   const load = () =>
     supabase().from("donations").select("*").order("paid_on", { ascending: false }).order("receipt_no", { ascending: false }).then(({ data }) => setRows((data || []) as Donation[]));
@@ -44,20 +47,29 @@ export default function DonationsPage() {
     load();
   }
 
-  const total = (rows || []).reduce((a, d) => a + Number(d.amount), 0);
-  const byMode = (m: string) => (rows || []).filter((d) => d.mode === m).reduce((a, d) => a + Number(d.amount), 0);
+  const shown = useMemo(() => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return (rows || []).filter((d) => {
+      const text = `${d.receipt_no} ${d.name} ${d.phone || ""} ${Number(d.amount)} ${d.remarks || ""}`.toLowerCase();
+      // "#12" = that receipt number only
+      return words.every((w) => (/^#\d+$/.test(w) ? String(d.receipt_no) === w.slice(1) : text.includes(w)));
+    });
+  }, [rows, q]);
+
+  const total = shown.reduce((a, d) => a + Number(d.amount), 0);
+  const byMode = (m: string) => shown.filter((d) => d.mode === m).reduce((a, d) => a + Number(d.amount), 0);
   const heart = NAV_STYLE["/donations"];
 
   return (
     <>
       <PageHeader
         title={t("donations")}
-        subtitle={rows ? `${rows.length} · ${rupees(total)}` : t("loading")}
+        subtitle={rows ? `${q.trim() ? `${shown.length}/` : ""}${rows.length} · ${rupees(total)}` : t("loading")}
         actions={
           canAdd && (
             <div className="flex flex-wrap gap-2">
-              {!!rows?.length && (
-                <motion.button {...hoverParent} onClick={() => setPosterIds(rows.map((d) => d.id))} className="btn btn-ghost !py-2 text-sm">
+              {!!shown.length && (
+                <motion.button {...hoverParent} onClick={() => setPosterIds(shown.map((d) => d.id))} className="btn btn-ghost !py-2 text-sm">
                   <AnimIcon anim="beat"><Images size={16} /></AnimIcon> {lang === "ta" ? "போஸ்டர்" : "Poster"}
                 </motion.button>
               )}
@@ -74,15 +86,28 @@ export default function DonationsPage() {
         <Empty text={t("noResults")} />
       ) : (
         <>
+        <div className="relative mb-4">
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-saffron-600" />
+          <input
+            className="input !px-11 !py-2.5"
+            placeholder={lang === "ta" ? "பெயர், ரசீது எண், தொலைபேசி அல்லது தொகை தேடு…" : "Search name, receipt no, phone or amount…"}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {q && (
+            <button type="button" onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-amber-900/50 hover:bg-amber-50" aria-label={lang === "ta" ? "தேடலை அழி" : "Clear search"}><X size={16} /></button>
+          )}
+        </div>
         <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Sum icon={<HeartHandshake size={18} />} anim="beat" style={{ background: `linear-gradient(135deg, ${heart.c}, ${heart.d})` }} label="Total" value={total} strong />
           <Sum icon={<Banknote size={18} />} anim={MODE.Cash.a} tone={MODE.Cash.tone} label="Cash" value={byMode("Cash")} />
           <Sum icon={<CreditCard size={18} />} anim={MODE.Account.a} tone={MODE.Account.tone} label="Account" value={byMode("Account")} />
           <Sum icon={<QrCode size={18} />} anim={MODE.UPI.a} tone={MODE.UPI.tone} label="UPI" value={byMode("UPI")} />
         </div>
+        {shown.length === 0 && <Empty text={t("noResults")} />}
         <motion.div variants={stagger} initial="hidden" animate="show" className="grid gap-3 md:grid-cols-2">
-          {rows.map((d) => (
-            <motion.div key={d.id} variants={fadeUp} className="card relative overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+          {shown.map((d) => (
+            <motion.div key={d.id} variants={fadeUp} initial="hidden" animate="show" className="card relative overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
               <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${modeOf(d.mode).c}, ${modeOf(d.mode).c}55)` }} />
               <motion.div {...hoverParent} className="flex items-center gap-2.5 p-3 pl-4 sm:gap-3 sm:p-4 sm:pl-5" style={{ perspective: 200 }}>
               <WithCall phone={d.phone} name={d.name} size={48}>
@@ -93,23 +118,52 @@ export default function DonationsPage() {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-900/55">#{d.receipt_no} · {fmtDate(d.paid_on)} <ModePill mode={d.mode} /></div>
               </div>
               <div className="money shrink-0 font-display text-base font-extrabold text-emerald-700 sm:text-lg">{rupees(d.amount)}</div>
-              {d.phone && (
-                <a href={whatsappUrl(d.phone, donationMessage(d))} target="_blank" className="shrink-0 rounded-full p-1.5 text-emerald-600 hover:bg-emerald-50" aria-label="whatsapp">
-                  <AnimIcon href="/questions"><MessageCircle size={18} /></AnimIcon>
-                </a>
-              )}
-              {profile?.role === "super" && (
-                <button onClick={() => remove(d)} className="shrink-0 rounded-full p-1.5 text-red-600 hover:bg-red-50" aria-label="delete">
-                  <AnimIcon anim="shake"><Trash2 size={16} /></AnimIcon>
-                </button>
-              )}
               </motion.div>
+              {(canAdd || d.phone) && (
+                <div className="flex items-center gap-1 px-3 pb-3 pl-4 sm:px-4 sm:pl-5">
+                  {canAdd && (
+                    <motion.button {...hoverParent} onClick={() => setPosterIds([d.id])} className="btn btn-ghost !px-3 !py-1.5 text-xs">
+                      <AnimIcon anim="beat"><Send size={15} /></AnimIcon> {lang === "ta" ? "நன்றி படம் அனுப்பு" : "Send thank-you image"}
+                    </motion.button>
+                  )}
+                  <span className="flex-1" />
+                  {d.phone && (
+                    <a href={whatsappUrl(d.phone, donationMessage(d))} target="_blank" className="shrink-0 rounded-full p-2 text-emerald-600 hover:bg-emerald-50" aria-label="whatsapp">
+                      <AnimIcon href="/questions"><MessageCircle size={18} /></AnimIcon>
+                    </a>
+                  )}
+                  {canEdit && (
+                    <button onClick={() => setEditing(d)} className="shrink-0 rounded-full p-2 text-saffron-700 hover:bg-amber-50" aria-label={`${t("edit")}: ${d.name}`}>
+                      <AnimIcon anim="shake"><Pencil size={17} /></AnimIcon>
+                    </button>
+                  )}
+                  {profile?.role === "super" && (
+                    <button onClick={() => remove(d)} className="shrink-0 rounded-full p-2 text-red-600 hover:bg-red-50" aria-label="delete">
+                      <AnimIcon anim="shake"><Trash2 size={16} /></AnimIcon>
+                    </button>
+                  )}
+                </div>
+              )}
             </motion.div>
           ))}
         </motion.div>
         </>
       )}
-      <AddDonation open={open} onClose={() => setOpen(false)} onSaved={() => { load(); loadPhotos(); }} />
+      <DonationForm
+        key={editing?.id ?? "add"}
+        donation={editing}
+        photo={editing && photos[editing.id] ? photoUrl(donorPhotoPath(editing.id), photos[editing.id]) : null}
+        open={open || !!editing}
+        onClose={() => {
+          setOpen(false);
+          setEditing(null);
+        }}
+        onSaved={async (edited) => {
+          await Promise.all([load(), loadPhotos()]);
+          // After an edit, go on to the photo: take one, or send the thank-you image
+          if (edited) setPhotoFor(edited);
+        }}
+      />
       <DonorPhotoModal
         donor={photoFor}
         version={photoFor ? photos[photoFor.id] : undefined}
@@ -147,24 +201,35 @@ function DonorIcon({ donor, version, onClick, label }: { donor: Donation; versio
   );
 }
 
-function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+const BLANK = { receipt_no: "", name: "", phone: "", amount: "", mode: "Cash" as Donation["mode"], remarks: "" };
+
+/** Add a donation, or edit one when `donation` is given. Mount it with a new key for each donation. */
+function DonationForm({ donation, photo: current, open, onClose, onSaved }: { donation: Donation | null; photo: string | null; open: boolean; onClose: () => void; onSaved: (edited: Donation | null) => void }) {
   const { t, lang, toast, profile } = useApp();
-  const [f, setF] = useState({ receipt_no: "", name: "", phone: "", paid_on: todayISO(), amount: "", mode: "Cash" as Donation["mode"], remarks: "" });
+  const [f, setF] = useState(() =>
+    donation
+      ? { receipt_no: String(donation.receipt_no), name: donation.name, phone: donation.phone || "", paid_on: donation.paid_on, amount: String(Number(donation.amount)), mode: donation.mode, remarks: donation.remarks || "" }
+      : { ...BLANK, paid_on: todayISO() }
+  );
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
-  const preview = useFileUrl(photo);
+  const picked = useFileUrl(photo);
+  const preview = picked || current;
 
   useEffect(() => {
-    if (open) supabase().rpc("next_donation_no").then(({ data }) => typeof data === "number" && setF((x) => ({ ...x, receipt_no: String(data) })));
-  }, [open]);
+    if (open && !donation) supabase().rpc("next_donation_no").then(({ data }) => typeof data === "number" && setF((x) => ({ ...x, receipt_no: String(data) })));
+  }, [open, donation]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const phone = f.phone ? normalizePhone(f.phone) : null;
     if (f.phone && !phone) return toast("Mobile number?", "error");
+    if (!(Number(f.amount) > 0)) return toast(`${t("amount")}?`, "error");
     setBusy(true);
-    const row = { receipt_no: Number(f.receipt_no), name: f.name.trim(), phone, paid_on: f.paid_on, amount: Number(f.amount), mode: f.mode, remarks: f.remarks || null, collected_by: profile?.user_id };
-    const { data: saved, error } = await supabase().from("donations").insert(row).select("id").single();
+    const fields = { receipt_no: Number(f.receipt_no), name: f.name.trim(), phone, paid_on: f.paid_on, amount: Number(f.amount), mode: f.mode, remarks: f.remarks || null };
+    const { data: saved, error } = await (donation
+      ? supabase().from("donations").update(fields).eq("id", donation.id).select("*").single()
+      : supabase().from("donations").insert({ ...fields, collected_by: profile?.user_id }).select("*").single());
     if (error) {
       setBusy(false);
       return toast(error.message.includes("duplicate") ? t("receiptExists") : error.message, "error");
@@ -176,14 +241,16 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
     if (photoOk) toast(t("saved"));
     else toast(lang === "ta" ? "நன்கொடை சேமிக்கப்பட்டது; படம் சேமிக்கப்படவில்லை" : "Donation saved, but the photo was not", "error");
     setPhoto(null);
-    if (phone) openExternal(whatsappUrl(phone, donationMessage(row, await loadMsgTemplates())));
-    setF({ receipt_no: "", name: "", phone: "", paid_on: todayISO(), amount: "", mode: "Cash", remarks: "" });
-    onSaved();
+    if (!donation) {
+      if (phone) openExternal(whatsappUrl(phone, donationMessage(fields, await loadMsgTemplates())));
+      setF({ ...BLANK, paid_on: todayISO() });
+    }
+    onSaved(donation ? (saved as Donation) : null);
     onClose();
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={t("addDonation")}>
+    <Modal open={open} onClose={onClose} title={donation ? `${t("edit")} · #${donation.receipt_no}` : t("addDonation")}>
       <form onSubmit={save} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -205,7 +272,7 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
         </div>
         <div>
           <label className="label">{t("amount")}</label>
-          <input className="input font-display text-xl font-bold" inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, "") })} required />
+          <input className="input font-display text-xl font-bold" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.]/g, "") })} required />
         </div>
         <Segmented value={f.mode} onChange={(v) => setF({ ...f, mode: v })} options={[{ value: "Cash", label: "Cash" }, { value: "Account", label: "Account" }, { value: "UPI", label: "UPI" }]} />
         <div>
@@ -220,7 +287,7 @@ function AddDonation({ open, onClose, onSaved }: { open: boolean; onClose: () =>
               <img src={preview} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover object-[50%_30%] shadow" />
             )}
             <div className="min-w-0 flex-1"><PhotoButtons disabled={busy} onPick={setPhoto} /></div>
-            {preview && (
+            {picked && (
               <button type="button" onClick={() => setPhoto(null)} className="shrink-0 rounded-full p-2 text-red-600 hover:bg-red-50" aria-label={lang === "ta" ? "படத்தை நீக்கு" : "Remove photo"}><Trash2 size={16} /></button>
             )}
           </div>

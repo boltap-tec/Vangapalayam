@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, ImageIcon, Images, Trash2 } from "lucide-react";
+import { Camera, ImageIcon, Send, Trash2 } from "lucide-react";
 import { useApp } from "./Providers";
 import { Modal } from "./ui";
 import { photoUrl } from "@/lib/supabase";
@@ -88,7 +88,7 @@ export function DonorPhotoModal({
           </div>
           <PhotoButtons disabled={busy} onPick={(f) => run(() => saveDonorPhoto(donor.id, f))} />
           <button disabled={busy} onClick={() => onPoster(donor)} className="btn btn-primary w-full">
-            <Images size={18} /> {L("நன்றி போஸ்டர் உருவாக்கு", "Make thank-you poster")}
+            <Send size={18} /> {L("நன்றி படம் அனுப்பு", "Send thank-you image")}
           </button>
           {version && (
             <button
