@@ -300,6 +300,27 @@ async function buildScene(d: Donation, o: PosterOptions) {
   };
 }
 
+/** The temple's own music, cut to the video's length with soft ends. Temple bells if it can't be loaded. */
+async function soundtrack(): Promise<AudioBuffer> {
+  try {
+    const res = await fetch("/donor-video-audio.m4a");
+    if (!res.ok) throw new Error("audio");
+    const ac = new OfflineAudioContext(1, 48000 * VIDEO_SECONDS, 48000);
+    const music = ac.createBufferSource();
+    music.buffer = await ac.decodeAudioData(await res.arrayBuffer());
+    const vol = ac.createGain();
+    vol.gain.setValueAtTime(0, 0);
+    vol.gain.linearRampToValueAtTime(1, 0.25);
+    vol.gain.setValueAtTime(1, VIDEO_SECONDS - 1.2);
+    vol.gain.linearRampToValueAtTime(0, VIDEO_SECONDS - 0.05);
+    music.connect(vol).connect(ac.destination);
+    music.start(0);
+    return await ac.startRendering();
+  } catch {
+    return bells();
+  }
+}
+
 async function bells(): Promise<AudioBuffer> {
   const rate = 48000;
   const ac = new OfflineAudioContext(1, rate * VIDEO_SECONDS, rate);
@@ -335,7 +356,7 @@ export async function makeDonorVideo(d: Donation, o: PosterOptions, onProgress: 
   try {
     await out.start();
     if (sound) {
-      await sound.add(await bells());
+      await sound.add(await soundtrack());
       sound.close();
     }
     const frames = FPS * VIDEO_SECONDS;
