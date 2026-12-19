@@ -109,7 +109,7 @@ export default function DonationsPage() {
           <Sum icon={<QrCode size={18} />} anim={MODE.UPI.a} tone={MODE.UPI.tone} label="UPI" value={byMode("UPI")} />
         </div>
         {shown.length === 0 && <Empty text={t("noResults")} />}
-        <motion.div variants={stagger} initial="hidden" animate="show" className="grid gap-3 md:grid-cols-2">
+        <motion.div variants={stagger} initial="hidden" animate="show" className="grid gap-3 lg:grid-cols-2">
           {shown.map((d) => (
             <motion.div key={d.id} variants={fadeUp} initial="hidden" animate="show" className="card relative overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
               <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: `linear-gradient(180deg, ${modeOf(d.mode).c}, ${modeOf(d.mode).c}55)` }} />
@@ -124,9 +124,9 @@ export default function DonationsPage() {
               <div className="money shrink-0 font-display text-base font-extrabold text-emerald-700 sm:text-lg">{rupees(d.amount)}</div>
               </motion.div>
               {(canAdd || d.phone) && (
-                <div className="flex items-center gap-1 px-3 pb-3 pl-4 sm:px-4 sm:pl-5">
+                <div className="flex flex-wrap items-center gap-1 px-3 pb-3 pl-4 sm:px-4 sm:pl-5">
                   {canAdd && (
-                    <motion.button {...hoverParent} onClick={() => setPosterIds([d.id])} className="btn btn-ghost !px-3 !py-1.5 text-xs">
+                    <motion.button {...hoverParent} onClick={() => setPosterIds([d.id])} className="btn btn-ghost shrink-0 whitespace-nowrap !px-3 !py-1.5 text-xs">
                       <AnimIcon anim="beat"><Send size={15} /></AnimIcon> {lang === "ta" ? "நன்றி படம் அனுப்பு" : "Send thank-you image"}
                     </motion.button>
                   )}
