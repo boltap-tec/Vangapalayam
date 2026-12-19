@@ -88,11 +88,11 @@ export function DonorPosterModal({ rows, photos, initial, onClose }: { rows: Don
   return (
     <Modal open onClose={onClose} title={L("நன்கொடையாளர் போஸ்டர்", "Donor poster")}>
       <div className="space-y-4">
-        {chosen.length === 1 && (
+        {chosen.length > 0 && (
           <Segmented value={view} onChange={setView} options={[{ value: "image", label: L("🖼️ படம்", "🖼️ Image") }, { value: "video", label: L("🎬 வீடியோ", "🎬 Video") }]} />
         )}
-        {view === "video" && chosen.length === 1 ? (
-          <DonorVideo key={`${chosen[0].id}-${photos[chosen[0].id]}-${showPhotos}-${showAmounts}`} donor={chosen[0]} photos={photos} showPhotos={showPhotos} showAmounts={showAmounts} />
+        {view === "video" && chosen.length > 0 ? (
+          <DonorVideo key={`${chosen.map((d) => d.id + photos[d.id]).join()}-${showPhotos}-${showAmounts}`} donors={chosen} photos={photos} showPhotos={showPhotos} showAmounts={showAmounts} />
         ) : (
           <>
         <div className={`flex snap-x gap-3 overflow-x-auto transition-opacity ${working ? "opacity-50" : ""}`} aria-busy={working}>

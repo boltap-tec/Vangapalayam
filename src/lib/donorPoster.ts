@@ -42,7 +42,7 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   return p;
 }
 
-type Fonts = { body: string; display: string };
+export type Fonts = { body: string; display: string };
 export async function loadFonts(text: string): Promise<Fonts> {
   const css = getComputedStyle(document.documentElement);
   const body = `${css.getPropertyValue("--font-tamil").trim() || '"Noto Sans Tamil"'}, sans-serif`;
@@ -125,6 +125,52 @@ function centre(ctx: Ctx, text: string, y: number, font: string, color: string) 
   ctx.textAlign = "left";
 }
 
+type CardBox = { x: number; y: number; w: number; h: number; oneCol: boolean; anyPhoto: boolean; showAmounts: boolean; f: Fonts };
+
+/** One donor's card in a list: photo or lamp, name, place and amount. */
+export function donorCard(ctx: Ctx, d: Donation, pic: HTMLImageElement | null, { x, y, w, h, oneCol, anyPhoto, showAmounts, f }: CardBox) {
+  const k = oneCol ? 1.45 : 1;
+  const mid = y + h / 2;
+  panel(ctx, x, y, w, h, 20);
+
+  const r = (h - 28) / 2;
+  const slot = anyPhoto ? r * 2 + 8 : 38 * k;
+  if (pic) circlePhoto(ctx, pic, x + 14 + r + 2, mid, r - 2, 4);
+  else lamp(ctx, x + 14 + slot / 2, mid, anyPhoto ? r * 1.1 : 38 * k);
+  const tx = x + 14 + slot + 12;
+
+  const [name, place] = splitDonorName(d.name);
+  const amount = showAmounts ? rupees(d.amount) : "";
+  ctx.font = `700 ${27 * k}px ${f.body}`;
+  const aw = amount ? ctx.measureText(amount).width : 0;
+  const right = x + w - 16;
+  // Beside a photo in a half-width card there is no room: the amount goes below the name
+  const below = anyPhoto && !oneCol && !!amount;
+  const width = right - tx - (amount && !below ? aw + 14 : 0);
+
+  const nameFont = (p: number) => `700 ${p}px ${f.body}`;
+  const px = fit(ctx, name, nameFont, 26 * k, 20 * k, width);
+  const nameLines = twoLines(ctx, name, width);
+  const parts: { text: string; font: string; color: string; h: number }[] = nameLines.map((text) => ({ text, font: nameFont(px), color: "#3a1a12", h: px * 1.32 }));
+  if (place) {
+    const pp = fit(ctx, place, (p) => `600 ${p}px ${f.body}`, 20 * k, 15 * k, width);
+    parts.push({ text: twoLines(ctx, place, width)[0], font: `600 ${pp}px ${f.body}`, color: "#7a5a3a", h: pp * 1.4 });
+  }
+  if (below) parts.push({ text: amount, font: `700 27px ${f.body}`, color: "#8e1538", h: 36 });
+  let ty = mid - parts.reduce((a, p) => a + p.h, 0) / 2;
+  for (const p of parts) {
+    ctx.font = p.font;
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, tx, ty + p.h * 0.76);
+    ty += p.h;
+  }
+  if (amount && !below) {
+    ctx.font = `700 ${27 * k}px ${f.body}`;
+    ctx.fillStyle = "#8e1538";
+    ctx.fillText(amount, right - aw, mid + 10 * k);
+  }
+}
+
 async function drawPage(donors: Donation[], o: PosterOptions, f: Fonts, art: [HTMLImageElement, HTMLImageElement]): Promise<Blob> {
   const pics = await Promise.all(
     donors.map((d) =>
@@ -188,50 +234,11 @@ async function drawPage(donors: Donation[], o: PosterOptions, f: Fonts, art: [HT
   } else {
     const gap = 14;
     const cw = oneCol ? W - 88 : (W - 88 - gap) / 2;
-    const k = oneCol ? 1.45 : 1;
     donors.forEach((d, i) => {
       const alone = !oneCol && i === donors.length - 1 && i % 2 === 0; // last card of an odd list: centred
       const x = oneCol ? 44 : alone ? (W - cw) / 2 : 44 + (i % 2) * (cw + gap);
       const y = HEAD + (oneCol ? i : Math.floor(i / 2)) * (rowH + 12);
-      const mid = y + rowH / 2;
-      panel(ctx, x, y, cw, rowH, 20);
-
-      const r = (rowH - 28) / 2;
-      const slot = anyPhoto ? r * 2 + 8 : 38 * k;
-      if (pics[i]) circlePhoto(ctx, pics[i]!, x + 14 + r + 2, mid, r - 2, 4);
-      else lamp(ctx, x + 14 + slot / 2, mid, anyPhoto ? r * 1.1 : 38 * k);
-      const tx = x + 14 + slot + 12;
-
-      const [name, place] = splitDonorName(d.name);
-      const amount = o.showAmounts ? rupees(d.amount) : "";
-      ctx.font = `700 ${27 * k}px ${f.body}`;
-      const aw = amount ? ctx.measureText(amount).width : 0;
-      const right = x + cw - 16;
-      // Beside a photo in a half-width card there is no room: the amount goes below the name
-      const below = anyPhoto && !oneCol && !!amount;
-      const width = right - tx - (amount && !below ? aw + 14 : 0);
-
-      const nameFont = (p: number) => `700 ${p}px ${f.body}`;
-      const px = fit(ctx, name, nameFont, 26 * k, 20 * k, width);
-      const nameLines = twoLines(ctx, name, width);
-      const parts: { text: string; font: string; color: string; h: number }[] = nameLines.map((text) => ({ text, font: nameFont(px), color: "#3a1a12", h: px * 1.32 }));
-      if (place) {
-        const pp = fit(ctx, place, (p) => `600 ${p}px ${f.body}`, 20 * k, 15 * k, width);
-        parts.push({ text: twoLines(ctx, place, width)[0], font: `600 ${pp}px ${f.body}`, color: "#7a5a3a", h: pp * 1.4 });
-      }
-      if (below) parts.push({ text: amount, font: `700 27px ${f.body}`, color: "#8e1538", h: 36 });
-      let ty = mid - parts.reduce((a, p) => a + p.h, 0) / 2;
-      for (const p of parts) {
-        ctx.font = p.font;
-        ctx.fillStyle = p.color;
-        ctx.fillText(p.text, tx, ty + p.h * 0.76);
-        ty += p.h;
-      }
-      if (amount && !below) {
-        ctx.font = `700 ${27 * k}px ${f.body}`;
-        ctx.fillStyle = "#8e1538";
-        ctx.fillText(amount, right - aw, mid + 10 * k);
-      }
+      donorCard(ctx, d, pics[i], { x, y, w: cw, h: rowH, oneCol, anyPhoto, showAmounts: o.showAmounts, f });
     });
   }
 
@@ -244,9 +251,13 @@ async function drawPage(donors: Donation[], o: PosterOptions, f: Fonts, art: [HT
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("poster"))), "image/jpeg", 0.92));
 }
 
-/** Poster pictures for the chosen donors. Biggest first; by receipt number when amounts are hidden. */
+/** Biggest first; by receipt number when amounts are hidden. */
+export const sortDonors = (donors: Donation[], showAmounts: boolean) =>
+  [...donors].sort((a, b) => (showAmounts ? Number(b.amount) - Number(a.amount) : 0) || a.receipt_no - b.receipt_no);
+
+/** Poster pictures for the chosen donors. */
 export async function makePosters(donors: Donation[], o: PosterOptions): Promise<Blob[]> {
-  const sorted = [...donors].sort((a, b) => (o.showAmounts ? Number(b.amount) - Number(a.amount) : 0) || a.receipt_no - b.receipt_no);
+  const sorted = sortDonors(donors, o.showAmounts);
   const [fonts, top, bottom] = await Promise.all([
     loadFonts("நன்கொடை A ₹0" + sorted.map((d) => d.name).join("")),
     loadImage("/donor-poster-top.svg"),

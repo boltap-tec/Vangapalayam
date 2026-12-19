@@ -8,8 +8,8 @@ import { todayISO } from "@/lib/format";
 import type { PosterOptions } from "@/lib/donorPoster";
 import type { Donation } from "@/lib/types";
 
-/** Makes one donor's animated greeting, plays it, then shares it. Mount with a new key to make it again. */
-export function DonorVideo({ donor, photos, showPhotos, showAmounts }: { donor: Donation } & PosterOptions) {
+/** Makes the animated greeting for the chosen donor(s), plays it, then shares it. Mount with a new key to make it again. */
+export function DonorVideo({ donors, photos, showPhotos, showAmounts }: { donors: Donation[] } & PosterOptions) {
   const { lang, toast } = useApp();
   const L = (ta: string, en: string) => (lang === "ta" ? ta : en);
   const [progress, setProgress] = useState(0);
@@ -21,9 +21,12 @@ export function DonorVideo({ donor, photos, showPhotos, showAmounts }: { donor: 
     const stop = new AbortController();
     let url = "";
     (async () => {
+      // Wait a moment: several names may be ticked one after another
+      await new Promise((r) => setTimeout(r, 500));
+      if (stop.signal.aborted) return;
       const { makeDonorVideo, VideoUnsupported } = await import("@/lib/donorVideo");
       try {
-        const blob = await makeDonorVideo(donor, { photos, showPhotos, showAmounts }, (p) => !stop.signal.aborted && setProgress(p), stop.signal);
+        const blob = await makeDonorVideo(donors, { photos, showPhotos, showAmounts }, (p) => !stop.signal.aborted && setProgress(p), stop.signal);
         if (stop.signal.aborted) return;
         url = URL.createObjectURL(blob);
         setVideo({ blob, url });
@@ -35,13 +38,13 @@ export function DonorVideo({ donor, photos, showPhotos, showAmounts }: { donor: 
       stop.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [donor, photos, showPhotos, showAmounts]);
+  }, [donors, photos, showPhotos, showAmounts]);
 
   async function send() {
     if (!video) return;
     setSending(true);
     try {
-      await shareFiles([new File([video.blob], `nankodai-${donor.receipt_no}-${todayISO()}.mp4`, { type: "video/mp4" })]);
+      await shareFiles([new File([video.blob], `nankodai-${donors.length === 1 ? `${donors[0].receipt_no}-` : ""}${todayISO()}.mp4`, { type: "video/mp4" })]);
     } catch (e) {
       // Closing the share sheet without choosing an app is not an error
       const m = (e as Error).message || "";
